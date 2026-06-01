@@ -1,0 +1,13 @@
+BTN_MORE = "⌈ ᴍᴏʀᴇ ⌋"
+BTN_BACK = "⌈ 🔙 ʙᴀᴄᴋ ⌋"
+BTN_CLOSE = "⌈ ❌ ᴄʟᴏsᴇ ⌋"
+BTN_PREV = "⌈ ⬅ ᴘʀᴇᴠ ⌋"
+BTN_NEXT = "⌈ ɴᴇxᴛ ➡ ⌋"
+BTN_REFRESH = "⌈ 🔄 ʀᴇғʀᴇsʜ ⌋"
+BTN_SYNC_ADD = "⌈ 🔄 sʏɴᴄ / ➕ ᴀᴅᴅ ᴄʜᴀɴɴᴇʟ ⌋"
+BTN_MANAGE_CHANNELS = "⌈ ᴍᴀɴᴀɢᴇ ᴄʜᴀɴɴᴇʟs ⌋"
+BTN_BROADCAST = "⌈ 📢 ʙʀᴏᴀᴅᴄᴀsᴛ ⌋"
+BTN_STATS = "⌈ 📊 sᴛᴀᴛɪsᴛɪᴄs ⌋"
+BTN_DASHBOARD = "⌈ ⚡ ᴅᴀsʜʙᴏᴀʀᴅ ⌋"
+
+BTN_VERIFY_JOINED = "⌈ ✅ ɪ'ᴠᴇ ᴊᴏɪɴᴇᴅ — ᴠᴇʀɪғʏ ⌋"

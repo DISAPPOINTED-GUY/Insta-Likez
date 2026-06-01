@@ -1,0 +1,27 @@
+from armada.__init__ import EMPERORS, active_users_collection
+from armada.utils.force_sub import check_force_sub
+
+
+_ACTIVE_INDEX_READY = False
+
+
+async def _ensure_active_user_index() -> None:
+	global _ACTIVE_INDEX_READY
+	if _ACTIVE_INDEX_READY:
+		return
+
+	await active_users_collection.create_index("user_id", unique=True)
+	_ACTIVE_INDEX_READY = True
+
+
+async def is_emperor(user_id: int) -> bool:
+	return int(user_id) in EMPERORS
+
+
+async def is_active_user(user_id: int) -> bool:
+	await _ensure_active_user_index()
+	doc = await active_users_collection.find_one(
+		{"user_id": int(user_id)},
+		{"_id": 1},
+	)
+	return bool(doc)

@@ -1,0 +1,158 @@
+from armada.__init__ import active_users_collection
+from armada.__init__ import users_collection
+from armada.database.system import increment_total_users, increment_historical_users
+from datetime import datetime, timezone
+
+_index_ready = False
+
+
+def _normalize_user_document(document: dict | None) -> dict | None:
+  if not document:
+    return None
+
+  user_id = document.get("user_id")
+  if user_id is None:
+    user_id = document.get("_id")
+    if user_id is not None:
+      document["user_id"] = user_id
+
+  if document.get("_id") is None and user_id is not None:
+    document["_id"] = user_id
+
+  return document
+
+
+async def _ensure_users_index() -> None:
+  global _index_ready
+  if _index_ready:
+    return
+
+  await users_collection.create_index("user_id", unique=True)
+  _index_ready = True
+
+
+async def add_user(user_id: int) -> None:
+  await _ensure_users_index()
+  now = datetime.now(timezone.utc)
+  user_id = int(user_id)
+  existed_in_users = await users_collection.find_one({"$or": [{"user_id": user_id}, {"_id": user_id}]}, {"_id": 1})
+  existed_in_active = await active_users_collection.find_one({"user_id": user_id}, {"_id": 1})
+  result = await users_collection.update_one(
+    {"$or": [{"user_id": user_id}, {"_id": user_id}]},
+    {
+      "$setOnInsert": {
+        "_id": user_id,
+        "user_id": user_id,
+        "first_seen": now,
+        "joined_at": now,
+        "likes": 0,
+        "referrals": 0,
+        "withdrawals": 0,
+        "referred_by": None,
+        "first_withdrawal_done": False,
+        "last_bonus": None,
+      },
+      "$set": {
+        "last_active": now,
+        "account_status": "normal",
+        "blocked_at": None,
+        "blocked_reason": None,
+        "deleted_at": None,
+        "invalid_at": None,
+      },
+    },
+    upsert=True,
+  )
+  if getattr(result, "upserted_id", None) is not None:
+    await increment_total_users()
+    if not existed_in_active:
+      await increment_historical_users()
+  elif not existed_in_users and not existed_in_active:
+    await increment_historical_users()
+
+
+async def get_user(user_id: int) -> dict | None:
+  await _ensure_users_index()
+  document = await users_collection.find_one({"$or": [{"user_id": int(user_id)}, {"_id": int(user_id)}]})
+  return _normalize_user_document(document)
+
+
+async def set_user_referrer(user_id: int, referrer_id: int) -> bool:
+  await _ensure_users_index()
+  user_id = int(user_id)
+  referrer_id = int(referrer_id)
+  if user_id == referrer_id:
+    return False
+
+  result = await users_collection.update_one(
+    {
+      "$and": [
+        {"$or": [{"user_id": user_id}, {"_id": user_id}]},
+        {"$or": [{"referred_by": None}, {"referred_by": {"$exists": False}}]},
+      ]
+    },
+    {"$set": {"referred_by": referrer_id}},
+    upsert=False,
+  )
+  return bool(getattr(result, "modified_count", 0) or getattr(result, "matched_count", 0))
+
+
+async def increment_user_referrals(user_id: int, amount: int = 1) -> None:
+  await _ensure_users_index()
+  await users_collection.update_one(
+    {"$or": [{"user_id": int(user_id)}, {"_id": int(user_id)}]},
+    {"$inc": {"referrals": int(amount)}},
+    upsert=False,
+  )
+
+
+async def mark_user_blocked(user_id: int, reason: str | None = None) -> None:
+  await _ensure_users_index()
+  await users_collection.update_one(
+    {"user_id": int(user_id)},
+    {
+      "$set": {
+        "account_status": "blocked",
+        "blocked_at": datetime.now(timezone.utc),
+        "blocked_reason": str(reason or "blocked by telegram"),
+      },
+    },
+    upsert=True,
+  )
+
+
+async def mark_user_deleted(user_id: int) -> None:
+  await _ensure_users_index()
+  await users_collection.update_one(
+    {"user_id": int(user_id)},
+    {
+      "$set": {
+        "account_status": "deleted",
+        "deleted_at": datetime.now(timezone.utc),
+      },
+    },
+    upsert=True,
+  )
+
+
+async def mark_user_invalid(user_id: int) -> None:
+  await _ensure_users_index()
+  await users_collection.update_one(
+    {"user_id": int(user_id)},
+    {
+      "$set": {
+        "account_status": "invalid",
+        "invalid_at": datetime.now(timezone.utc),
+      },
+    },
+    upsert=True,
+  )
+
+
+async def update_last_active(user_id: int) -> None:
+  await _ensure_users_index()
+  await users_collection.update_one(
+    {"$or": [{"user_id": int(user_id)}, {"_id": int(user_id)}]},
+    {"$set": {"last_active": datetime.now(timezone.utc)}},
+    upsert=False,
+  )

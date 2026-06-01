@@ -1,0 +1,91 @@
+import os
+import logging
+import asyncio
+from pathlib import Path
+try:
+    from dotenv import load_dotenv
+except Exception:
+    def load_dotenv(*args, **kwargs):
+        return None
+from pyrogram import Client, filters
+from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from pymongo import MongoClient
+from motor.motor_asyncio import AsyncIOMotorClient
+import time
+import datetime
+from datetime import timezone
+from typing import Any, Iterable
+from pyrogram.enums import ChatType
+from pyrogram.errors import (
+ FloodWait,
+ PeerIdInvalid
+)
+
+# Setup logging
+logging.basicConfig(
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    level=logging.INFO
+)
+
+logger = logging.getLogger(__name__)
+
+def _load_project_env_files() -> None:
+    project_root = Path(__file__).resolve().parent.parent
+    env_files = sorted(
+        path for path in project_root.rglob("*.env")
+        if path.is_file()
+    )
+    for env_file in env_files:
+        load_dotenv(dotenv_path=env_file, override=True)
+
+
+# Load every project .env file and allow it to override existing environment variables.
+_load_project_env_files()
+
+try:
+    # Environment variables (fail fast if missing)
+    required_envs = [
+        "EMPERORS", "BOTTOKEN", "MONGO_URI", "API_ID", "API_HASH",
+        "LOG_GRP_ID","PANEL_API"]
+    missing_envs = [env for env in required_envs if not os.getenv(env)]
+    if missing_envs:
+        logger.error(f"Missing required environment variables: {', '.join(missing_envs)}")
+        raise RuntimeError(f"Missing required environment variables: {', '.join(missing_envs)}")
+
+    EMPERORS = list(map(int, os.getenv("EMPERORS", "").split(",")))
+
+    BOTTOKEN = os.getenv("BOTTOKEN")
+    MONGO_URI = os.getenv("MONGO_URI")
+    API_ID = int(os.getenv("API_ID"))
+    API_HASH = os.getenv("API_HASH")
+    PANEL_API= os.getenv("PANEL_API")
+    # MongoDB setup (single instance)
+    try:
+        mongo_client = MongoClient(MONGO_URI)
+        db = mongo_client['bot_database']
+        async_mongo_client = AsyncIOMotorClient(MONGO_URI)
+        async_db = async_mongo_client['bot_database']
+        # legacy stats collection removed (unused)
+        user_state_collection = db['user_states']
+        async_user_state_collection = async_db['user_states']
+        users_collection = async_db['users']
+
+        broadcast_state_collection = async_db['broadcast_state']
+        # Compatibility aliases expected by various modules
+        # `system_collection` is used by armada.database.system (async operations)
+        system_collection = async_db['system']
+        # `channels_collection` is the general channels/groups collection
+        # used by broadcast and other helpers (distinct on owner_id)
+        channels_collection = async_db['channels']
+        logger.info("Connected to MongoDB successfully.")
+    except Exception as e:
+        logger.error(f"Failed to connect to MongoDB: {e}", exc_info=True)
+        raise
+
+    # Pyrogram Client
+    bot = Client("user2num", bot_token=BOTTOKEN, api_id=API_ID, api_hash=API_HASH)
+
+except Exception as e:
+    logger.critical(f"Fatal error during bot initialization: {e}", exc_info=True)
+    import sys
+    sys.exit(1)
