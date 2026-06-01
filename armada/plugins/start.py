@@ -156,3 +156,15 @@ async def dashboard_callbacks(client, query):
 			),
 		)
 		return
+
+
+@bot.on_callback_query(filters.regex("^close$"))
+async def close_callback(client, query):
+	try:
+		await query.message.delete()
+	except Exception:
+		pass
+	try:
+		await query.answer()
+	except Exception:
+		pass

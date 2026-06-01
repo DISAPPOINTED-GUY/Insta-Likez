@@ -44,9 +44,7 @@ _load_project_env_files()
 
 try:
     # Environment variables (fail fast if missing)
-    required_envs = [
-        "EMPERORS", "BOTTOKEN", "MONGO_URI", "API_ID", "API_HASH",
-        "LOG_GRP_ID","PANEL_API"]
+    required_envs = ["EMPERORS", "BOTTOKEN", "MONGO_URI", "API_ID", "API_HASH"]
     missing_envs = [env for env in required_envs if not os.getenv(env)]
     if missing_envs:
         logger.error(f"Missing required environment variables: {', '.join(missing_envs)}")
@@ -58,7 +56,7 @@ try:
     MONGO_URI = os.getenv("MONGO_URI")
     API_ID = int(os.getenv("API_ID"))
     API_HASH = os.getenv("API_HASH")
-    PANEL_API= os.getenv("PANEL_API")
+    PANEL_API = os.getenv("PANEL_API")
     # MongoDB setup (single instance)
     try:
         mongo_client = MongoClient(MONGO_URI)
@@ -69,6 +67,7 @@ try:
         user_state_collection = db['user_states']
         async_user_state_collection = async_db['user_states']
         users_collection = async_db['users']
+        active_users_collection = async_db['active_users']
 
         broadcast_state_collection = async_db['broadcast_state']
         # Compatibility aliases expected by various modules

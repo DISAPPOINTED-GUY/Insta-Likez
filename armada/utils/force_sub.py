@@ -2,7 +2,6 @@ from datetime import datetime, timedelta, timezone
 
 from armada.__init__ import InlineKeyboardButton, InlineKeyboardMarkup, async_user_state_collection, logger
 from armada.database.forcesub_channels import get_all_channels as _get_registry_channels, has_pending_request, remove_pending_request
-from armada.database.prompt_rules import match_rule as _match_prompt_rule
 from armada.utils.message_safe import safe_send_message
 from pymongo.errors import DuplicateKeyError
 from pyrogram.errors import MessageNotModified, UserNotParticipant
@@ -12,9 +11,6 @@ _FORCE_SUB_PROMPT_WINDOW_SECONDS = 45
 _FORCE_SUB_PROMPT_INDEX_READY = False
 
 _PENDING_RESUME_COMMANDS = set()
-
-# Re-notify the owner if pending users grow by this many since the last notice.
-_PENDING_JUMP_THRESHOLD = 20
 
 
 async def _ensure_prompt_index() -> None:

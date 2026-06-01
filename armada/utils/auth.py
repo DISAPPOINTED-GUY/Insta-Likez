@@ -1,5 +1,4 @@
 from armada.__init__ import EMPERORS, active_users_collection
-from armada.utils.force_sub import check_force_sub
 
 
 _ACTIVE_INDEX_READY = False

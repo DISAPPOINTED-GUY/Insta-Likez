@@ -11,3 +11,7 @@ BTN_STATS = "⌈ 📊 sᴛᴀᴛɪsᴛɪᴄs ⌋"
 BTN_DASHBOARD = "⌈ ⚡ ᴅᴀsʜʙᴏᴀʀᴅ ⌋"
 
 BTN_VERIFY_JOINED = "⌈ ✅ ɪ'ᴠᴇ ᴊᴏɪɴᴇᴅ — ᴠᴇʀɪғʏ ⌋"
+
+BTN_CANCEL = "⌈ ❌ ᴄᴀɴᴄᴇʟ ⌋"
+BTN_PAUSE = "⌈ ⏸ ᴘᴀᴜsᴇ ⌋"
+BTN_RESUME = "⌈ ▶ ʀᴇsᴜᴍᴇ ⌋"

@@ -1,9 +1,9 @@
 from datetime import datetime, timezone
 
-from armada.__init__ import EMPERORS
-from armada.__init__ import users_collection
+from armada.__init__ import EMPERORS, users_collection, active_users_collection
 from armada.database.forcesub_channels import get_channels_count
 from armada.database.prompt_rules import get_rules_count
+from armada.database.system import get_system_stats
 
 
 
@@ -31,6 +31,7 @@ async def _get_active_users_count(system_stats: dict) -> int:
 
 
 async def get_global_stats() -> dict:
+	system_stats = await get_system_stats()
 	uptime_seconds = await _get_uptime_seconds(system_stats)
 	historical_users = _as_int(system_stats.get("historical_users", 0))
 	active_users = await _get_active_users_count(system_stats)

@@ -1,7 +1,7 @@
 from math import ceil
 
 from armada.__init__ import InlineKeyboardButton, InlineKeyboardMarkup
-from armada.utils.ui_labels import BTN_BACK, BTN_CLOSE, BTN_NEXT, BTN_PREV, BTN_REFRESH
+from armada.utils.ui_labels import BTN_CLOSE, BTN_NEXT, BTN_PREV, BTN_REFRESH
 
 
 def build_channel_keyboard(channels: list, action: str, page: int = 1, per_page: int = 5):
