@@ -77,7 +77,6 @@ async def get_total_bot_stats() -> dict:
 	data = await get_global_stats()
 	return {
 		"historical_users": data["historical_users"],
-		"successful_lookups": data["successful_lookups"],
 	}
 
 
