@@ -1,17 +1,32 @@
 from datetime import datetime, timezone
+import time
 from typing import List, Optional
 
 from armada.__init__ import async_db
 
-channels_collection = async_db["forcesub_channels"]
-pending_requests_collection = async_db["forcesub_pending_requests"]
+required_channels_collection = async_db["required_channels"]
+join_requests_collection = async_db["join_requests"]
+
+# Compatibility aliases for older imports.
+channels_collection = required_channels_collection
+pending_requests_collection = join_requests_collection
+
+
+def _active_channels_query() -> dict:
+    return {
+        "$or": [
+            {"active": True},
+            {"active": {"$exists": False}, "enabled": True},
+        ]
+    }
 
 
 async def ensure_indexes() -> None:
     await channels_collection.create_index("channel_id", unique=True)
-    await channels_collection.create_index("position", unique=True)
-    await channels_collection.create_index([("enabled", 1), ("position", 1)])
+    await channels_collection.create_index("position", unique=True, sparse=True)
+    await channels_collection.create_index([("active", 1), ("position", 1)])
     await pending_requests_collection.create_index([("user_id", 1), ("channel_id", 1)], unique=True)
+    await pending_requests_collection.create_index("created_at")
 
 
 async def get_max_position() -> int:
@@ -27,25 +42,28 @@ def _normalize_doc(doc: dict | None) -> dict:
     result = dict(doc)
     result.setdefault("channel_title", result.get("title", ""))
     result.setdefault("channel_username", result.get("username", ""))
-    result.setdefault("enabled", True)
+    result.setdefault("title", result.get("channel_title", ""))
+    result.setdefault("username", result.get("channel_username", ""))
+    result.setdefault("active", result.get("enabled", True))
+    result.setdefault("enabled", result.get("active", True))
     return result
 
 
 async def list_channels(limit: int = 50, skip: int = 0) -> List[dict]:
     await ensure_indexes()
-    cursor = channels_collection.find({"enabled": True}, {"_id": 0}).sort("position", 1).skip(int(skip)).limit(int(limit))
+    cursor = channels_collection.find(_active_channels_query(), {"_id": 0}).sort("position", 1).skip(int(skip)).limit(int(limit))
     return [_normalize_doc(doc) async for doc in cursor]
 
 
 async def get_all_channels() -> List[dict]:
     await ensure_indexes()
-    cursor = channels_collection.find({"enabled": True}, {"_id": 0}).sort("position", 1)
+    cursor = channels_collection.find(_active_channels_query(), {"_id": 0}).sort("position", 1)
     return [_normalize_doc(doc) async for doc in cursor]
 
 
 async def get_channels_count() -> int:
     await ensure_indexes()
-    return await channels_collection.count_documents({"enabled": True})
+    return await channels_collection.count_documents(_active_channels_query())
 
 
 async def add_or_update_channel(channel_id: int, title: str | None = None, username: str | None = None) -> dict:
@@ -64,7 +82,10 @@ async def add_or_update_channel(channel_id: int, title: str | None = None, usern
                 "channel_id": channel_id,
                 "channel_title": str(title or ""),
                 "channel_username": str(username or ""),
+                "title": str(title or ""),
+                "username": str(username or ""),
                 "position": int(position),
+                "active": True,
                 "enabled": True,
                 "updated_at": now,
             },
@@ -83,6 +104,8 @@ async def update_metadata(channel_id: int, title: str | None, username: str | No
             "$set": {
                 "channel_title": str(title or ""),
                 "channel_username": str(username or ""),
+                "title": str(title or ""),
+                "username": str(username or ""),
                 "updated_at": datetime.now(timezone.utc),
             },
         },
@@ -126,7 +149,10 @@ async def replace_channel_at_position(position: int, channel_id: int, title: str
                 "channel_id": channel_id,
                 "channel_title": str(title or ""),
                 "channel_username": str(username or ""),
+                "title": str(title or ""),
+                "username": str(username or ""),
                 "position": position,
+                "active": True,
                 "enabled": True,
                 "updated_at": now,
                 "created_at": created_at,
@@ -164,13 +190,18 @@ async def get_channel_by_position(position: int) -> Optional[dict]:
 async def record_pending_request(user_id: int, channel_id: int) -> None:
     await ensure_indexes()
     now = datetime.now(timezone.utc)
+    user_id = int(user_id)
+    channel_id = int(channel_id)
     await pending_requests_collection.update_one(
-        {"user_id": int(user_id), "channel_id": int(channel_id)},
+        {"_id": f"{user_id}:{channel_id}"},
         {
             "$set": {
-                "user_id": int(user_id),
-                "channel_id": int(channel_id),
+                "user_id": user_id,
+                "channel_id": channel_id,
                 "last_request_at": now,
+            },
+            "$setOnInsert": {
+                "created_at": int(time.time()),
             },
         },
         upsert=True,
@@ -180,12 +211,42 @@ async def record_pending_request(user_id: int, channel_id: int) -> None:
 async def has_pending_request(user_id: int, channel_id: int) -> bool:
     await ensure_indexes()
     doc = await pending_requests_collection.find_one(
-        {"user_id": int(user_id), "channel_id": int(channel_id)},
+        {"_id": f"{int(user_id)}:{int(channel_id)}"},
         {"_id": 1},
     )
     return bool(doc)
 
 
+async def get_pending_request_channel_ids(user_id: int, channel_ids: List[int]) -> set[int]:
+    await ensure_indexes()
+    normalized_channel_ids = [int(channel_id) for channel_id in channel_ids]
+    if not normalized_channel_ids:
+        return set()
+
+    cursor = pending_requests_collection.find(
+        {
+            "user_id": int(user_id),
+            "channel_id": {"$in": normalized_channel_ids},
+        },
+        {"_id": 0, "channel_id": 1},
+    )
+    return {
+        int(doc["channel_id"])
+        async for doc in cursor
+        if doc.get("channel_id") is not None
+    }
+
+
 async def remove_pending_request(user_id: int, channel_id: int) -> None:
     await ensure_indexes()
-    await pending_requests_collection.delete_one({"user_id": int(user_id), "channel_id": int(channel_id)})
+    await pending_requests_collection.delete_one({"_id": f"{int(user_id)}:{int(channel_id)}"})
+
+
+async def remove_pending_requests(user_id: int, channel_ids: List[int]) -> None:
+    await ensure_indexes()
+    evidence_ids = [
+        f"{int(user_id)}:{int(channel_id)}"
+        for channel_id in channel_ids
+    ]
+    if evidence_ids:
+        await pending_requests_collection.delete_many({"_id": {"$in": evidence_ids}})

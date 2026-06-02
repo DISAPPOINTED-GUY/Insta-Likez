@@ -1,7 +1,12 @@
 from datetime import datetime, timedelta, timezone
 
-from armada.__init__ import InlineKeyboardButton, InlineKeyboardMarkup, async_user_state_collection, logger
-from armada.database.forcesub_channels import get_all_channels as _get_registry_channels, has_pending_request, remove_pending_request
+from armada.__init__ import InlineKeyboardButton, InlineKeyboardMarkup, async_user_state_collection, bot, logger
+from armada.database.forcesub_channels import (
+	get_all_channels as _get_registry_channels,
+	get_pending_request_channel_ids,
+	remove_pending_requests,
+)
+from armada.database.users import is_force_sub_verified, mark_force_sub_verified
 from armada.utils.message_safe import safe_send_message
 from pymongo.errors import DuplicateKeyError
 from pyrogram.errors import MessageNotModified, UserNotParticipant
@@ -35,9 +40,9 @@ async def get_unjoined_channels(client, user_id: int, channels: list | None = No
 	if not channel_ids:
 		return []
 
-	valid_statuses = {"member", "administrator", "owner"}
+	valid_statuses = {"member", "administrator", "owner", "creator"}
 
-	async def _collect_unjoined(target_client) -> tuple[list[int], bool]:
+	async def _collect_unjoined(target_client) -> list[int]:
 		unjoined = []
 		for channel in channel_ids:
 			try:
@@ -55,34 +60,52 @@ async def get_unjoined_channels(client, user_id: int, channels: list | None = No
 
 
 async def check_force_sub(client, user_id: int, channels: list | None = None) -> bool:
-	verified, _, _ = await verify_force_sub_channels(client, user_id, channels)
-	return bool(verified)
+	"""Return whether a previously verified user still satisfies live membership."""
+	channel_ids = await _resolve_channel_ids(channels)
+	if not channel_ids:
+		return True
+	if not await is_force_sub_verified(int(user_id)):
+		return False
+	return not await get_unjoined_channels(client, int(user_id), channel_ids)
+
+
+async def force_sub_check(user_id: int) -> bool:
+	"""Return whether a verified user currently belongs to every required channel."""
+	return await check_force_sub(bot, int(user_id))
 
 
 async def verify_force_sub_channels(client, user_id: int, channels: list | None = None) -> tuple[bool, str, int]:
 	channel_ids = await _resolve_channel_ids(channels)
 	if not channel_ids:
+		await mark_force_sub_verified(int(user_id))
 		return True, "NO_CHANNELS", 0
 
-	used_pending_proof = False
+	if await is_force_sub_verified(int(user_id)):
+		unjoined = await get_unjoined_channels(client, int(user_id), channel_ids)
+		if unjoined:
+			return False, "NOT_MEMBER", int(unjoined[0])
+		return True, "ALREADY_VERIFIED", 0
+
+	# Historical evidence is required only for the first transition into verified state.
+	evidence_channel_ids = await get_pending_request_channel_ids(int(user_id), channel_ids)
 	for channel_id in channel_ids:
+		if int(channel_id) not in evidence_channel_ids:
+			return False, "MISSING_EVIDENCE", int(channel_id)
+
 		try:
 			member = await client.get_chat_member(channel_id, int(user_id))
-			if member.status.value in {"member", "administrator", "owner"}:
-				await remove_pending_request(int(user_id), int(channel_id))
+			if member.status.value in {"member", "administrator", "owner", "creator"}:
 				continue
 		except UserNotParticipant:
 			pass
 		except Exception as exc:
 			logger.warning("Force-sub member check failed for channel %s: %s", channel_id, exc)
 
-		if await has_pending_request(int(user_id), int(channel_id)):
-			used_pending_proof = True
-			continue
+		return False, "NOT_MEMBER", int(channel_id)
 
-		return False, "FAILED", 0
-
-	return True, "PENDING_REQUEST" if used_pending_proof else "BOT_MEMBER", 0
+	await mark_force_sub_verified(int(user_id))
+	await remove_pending_requests(int(user_id), channel_ids)
+	return True, "VERIFIED", 0
 
 
 async def get_invite_links(client, channels: list = None) -> list:
@@ -92,19 +115,32 @@ async def get_invite_links(client, channels: list = None) -> list:
 	"""
 	if channels is None:
 		channels = await _resolve_channel_ids(None)
+	registry = {
+		int(doc.get("channel_id")): doc
+		for doc in await _get_registry_channels()
+	}
 	links = []
 	for channel in channels:
+		channel_id = int(channel)
+		channel_doc = registry.get(channel_id, {})
+		title = str(channel_doc.get("title") or channel_doc.get("channel_title") or "Channel")
+		url = str(channel_doc.get("invite_url") or channel_doc.get("channel_link") or "").strip()
+		username = str(channel_doc.get("username") or channel_doc.get("channel_username") or "").strip().lstrip("@")
+		if not url and username:
+			url = f"https://t.me/{username}"
 		try:
-			chat = await client.get_chat(channel)
-			title = getattr(chat, "title", None) or "Channel"
-			url = getattr(chat, "invite_link", None)
+			chat = await client.get_chat(channel_id)
+			title = getattr(chat, "title", None) or title
+			url = url or getattr(chat, "invite_link", None)
 			if not url:
-				invite = await client.create_chat_invite_link(channel)
+				invite = await client.create_chat_invite_link(channel_id)
 				url = getattr(invite, "invite_link", None)
 			if url:
 				links.append((title, url))
 		except Exception as exc:
-			logger.warning(f"Could not fetch invite link for channel {channel}: {exc}")
+			logger.warning("Could not fetch invite link for channel %s: %s", channel_id, exc)
+			if url:
+				links.append((title, url))
 
 	return links
 
@@ -306,10 +342,28 @@ async def send_force_sub_prompt(client, update, channels: list | None = None, te
 		user_id = int(user.id)
 		should_send = await _should_send_force_sub_prompt(user_id)
 
+		registry = await _get_registry_channels()
 		channels = await _resolve_channel_ids(channels)
 		unjoined = await get_unjoined_channels(client, user_id, channels=channels)
-		links = await get_invite_links(client, unjoined)
-		count = len(unjoined)
+		verified_before = await is_force_sub_verified(user_id)
+		prompt_channels = unjoined if verified_before else channels
+		links = await get_invite_links(client, prompt_channels)
+		count = len(prompt_channels)
+		channel_names = {
+			int(doc.get("channel_id")): str(doc.get("title") or doc.get("channel_title") or "Required Channel")
+			for doc in registry
+		}
+		missing_lines = "\n".join(
+			f"- {channel_names.get(int(channel_id), 'Required Channel')}"
+			for channel_id in prompt_channels
+		)
+		if text is None:
+			text = (
+				"Access restricted.\n\n"
+				"Join all required channels and press Verify.\n\n"
+				f"{missing_lines}\n\n"
+				f"Missing channels: {count}"
+			)
 		buttons = [
 			[InlineKeyboardButton(f"📢 Join {title}", url=url)]
 			for title, url in links

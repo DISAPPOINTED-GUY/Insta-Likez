@@ -1,0 +1,57 @@
+from armada.__init__ import bot, filters, logger
+from armada.database.forcesub_channels import record_pending_request
+from armada.database.referrals import finalize_pending_referral
+from armada.database.users import add_user, get_user, update_last_active
+from armada.utils.force_sub import clear_force_sub_prompt, send_force_sub_prompt, verify_force_sub_channels
+
+
+@bot.on_chat_join_request()
+async def cache_join_request(client, join_request) -> None:
+	user = getattr(join_request, "from_user", None)
+	chat = getattr(join_request, "chat", None)
+	if not user or not chat:
+		return
+
+	try:
+		user_id = int(user.id)
+		channel_id = int(chat.id)
+		await record_pending_request(user_id, channel_id)
+		logger.info("[FORCE_SUB] cached join request user=%s channel=%s", user_id, channel_id)
+	except Exception:
+		logger.exception("[FORCE_SUB] failed to cache join request")
+
+
+@bot.on_callback_query(filters.regex(r"^verify_force_sub$"))
+async def verify_force_sub_callback(client, query) -> None:
+	user = getattr(query, "from_user", None)
+	if not user:
+		return
+
+	user_id = int(user.id)
+	await add_user(user_id)
+	await update_last_active(user_id)
+
+	verified, reason, channel_id = await verify_force_sub_channels(client, user_id)
+	if not verified:
+		if reason == "MISSING_EVIDENCE":
+			alert = "Join-request evidence is missing. Request access to every required channel first."
+		else:
+			alert = "You still need to join all required channels."
+		logger.info("[FORCE_SUB] verification denied user=%s reason=%s channel=%s", user_id, reason, channel_id)
+		await query.answer(alert, show_alert=True)
+		await send_force_sub_prompt(client, query)
+		return
+
+	try:
+		await finalize_pending_referral(user_id)
+	except Exception:
+		logger.exception("[FORCE_SUB] failed to finalize pending referral user=%s", user_id)
+
+	await clear_force_sub_prompt(user_id)
+	await query.answer("Verification successful.")
+
+	from armada.plugins.start import _dashboard_text
+	from armada.utils.keyboards import get_dashboard_keyboard
+
+	user_doc = await get_user(user_id)
+	await query.message.edit_text(_dashboard_text(user_doc), reply_markup=get_dashboard_keyboard())

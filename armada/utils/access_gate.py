@@ -1,13 +1,8 @@
-from armada.__init__ import EMPERORS, logger, users_collection
+from armada.__init__ import logger, users_collection
+from armada.database.referrals import finalize_pending_referral
 from armada.database.users import add_user
-from armada.utils.auth import is_active_user
 from armada.utils.force_sub import check_force_sub, clear_force_sub_prompt, send_force_sub_prompt, store_pending_force_sub_command
 from armada.utils.command_cooldown import check_command_cooldown, clear_cooldown_notice, format_cooldown_lifted_message, publish_cooldown_notice
-
-
-_SKIP_RECONCILE_COMMANDS = {"start", "help"}
-_SKIP_RECONCILE_CALLBACK_PREFIXES = ("help:",)
-_SKIP_RECONCILE_CALLBACKS = {"start_menu", "verify_force_sub"}
 
 
 def _extract_user_id(update) -> int | None:
@@ -26,9 +21,6 @@ async def enforce_access(client, update) -> bool:
 		user_id = _extract_user_id(update)
 		if user_id is None:
 			return False
-
-		if user_id in EMPERORS:
-			return True
 
 		# Apply cooldown only to command messages; keep callbacks/UI flows unthrottled.
 		command = ""
@@ -67,22 +59,15 @@ async def enforce_access(client, update) -> bool:
 
 		user_doc = await users_collection.find_one({"user_id": int(user_id)}, {"_id": 1})
 		user_exists = bool(user_doc)
-		is_active = await is_active_user(user_id)
-
 		if not user_exists:
 			await add_user(user_id)
 
-		if not is_active:
-			return True
-
-		should_reconcile = True
-		if command in _SKIP_RECONCILE_COMMANDS:
-			should_reconcile = False
-		if data and (data.startswith(_SKIP_RECONCILE_CALLBACK_PREFIXES) or data in _SKIP_RECONCILE_CALLBACKS):
-			should_reconcile = False
-			
 		if await check_force_sub(client, user_id):
 			await clear_force_sub_prompt(user_id)
+			try:
+				await finalize_pending_referral(user_id)
+			except Exception:
+				logger.exception("failed to finalize pending referral for %s", user_id)
 			return True
 
 		if command:
@@ -99,6 +84,11 @@ async def enforce_access(client, update) -> bool:
 			except Exception:
 				logger.warning("failed to store pending force-sub command for %s", user_id, exc_info=True)
 
+		if data and hasattr(update, "answer"):
+			try:
+				await update.answer("Join all required channels first.", show_alert=True)
+			except Exception:
+				pass
 		await send_force_sub_prompt(client, update)
 		return False
 	except Exception as exc:

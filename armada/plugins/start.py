@@ -1,8 +1,10 @@
 import os
 
 from armada.__init__ import InlineKeyboardButton, InlineKeyboardMarkup, bot, filters, logger
-from armada.database.referrals import register_referral
+from armada.database.referrals import finalize_pending_referral, save_referral_intent
 from armada.database.users import add_user, get_user, update_last_active
+from armada.utils.access_gate import enforce_access
+from armada.utils.force_sub import check_force_sub, clear_force_sub_prompt, send_force_sub_prompt
 from armada.utils.keyboards import get_back_keyboard, get_dashboard_keyboard
 
 _PROOFS_URL_ENV_KEYS = ("PROOFS_CHANNEL_URL", "WITHDRAWAL_PROOFS_URL", "PROOFS_URL")
@@ -80,11 +82,25 @@ async def start_command(client, message):
 			referrer_doc = await get_user(referrer_id)
 			if referrer_doc:
 				try:
-					await register_referral(referrer_id, user_id)
+					await save_referral_intent(referrer_id, user_id)
 				except Exception:
-					logger.exception("Failed to register referral referrer=%s referred=%s", referrer_id, user_id)
+					logger.exception("Failed to store referral intent referrer=%s referred=%s", referrer_id, user_id)
 
-	await _render_dashboard(client, message, user_doc)
+	if not user_doc:
+		return
+
+	user_id = int(user_doc.get("_id") or user_doc.get("user_id") or 0)
+	if not await check_force_sub(client, user_id):
+		await send_force_sub_prompt(client, message)
+		return
+
+	await clear_force_sub_prompt(user_id)
+	try:
+		await finalize_pending_referral(user_id)
+	except Exception:
+		logger.exception("Failed to finalize pending referral referred=%s", user_id)
+
+	await _render_dashboard(client, message, await get_user(user_id))
 
 
 @bot.on_callback_query(filters.regex(r"^(invite_friends|daily_bonus|withdraw|balance|proofs|back_dashboard)$"))
@@ -95,6 +111,9 @@ async def dashboard_callbacks(client, query):
 		return
 
 	user_id = int(user.id)
+	if not await enforce_access(client, query):
+		return
+
 	await query.answer()
 	user_doc = await get_user(user_id)
 

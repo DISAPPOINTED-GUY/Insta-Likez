@@ -49,6 +49,9 @@ async def add_user(user_id: int) -> None:
         "referrals": 0,
         "withdrawals": 0,
         "referred_by": None,
+        "pending_referrer": None,
+        "force_sub_verified": False,
+        "force_sub_verified_at": None,
         "first_withdrawal_done": False,
         "last_bonus": None,
       },
@@ -91,10 +94,70 @@ async def set_user_referrer(user_id: int, referrer_id: int) -> bool:
         {"$or": [{"referred_by": None}, {"referred_by": {"$exists": False}}]},
       ]
     },
-    {"$set": {"referred_by": referrer_id}},
+    {"$set": {"referred_by": referrer_id, "pending_referrer": None}},
     upsert=False,
   )
   return bool(getattr(result, "modified_count", 0) or getattr(result, "matched_count", 0))
+
+
+async def set_pending_referrer(user_id: int, referrer_id: int) -> bool:
+  await _ensure_users_index()
+  user_id = int(user_id)
+  referrer_id = int(referrer_id)
+  if user_id == referrer_id:
+    return False
+
+  result = await users_collection.update_one(
+    {
+      "$and": [
+        {"$or": [{"user_id": user_id}, {"_id": user_id}]},
+        {"$or": [{"referred_by": None}, {"referred_by": {"$exists": False}}]},
+        {"$or": [{"pending_referrer": None}, {"pending_referrer": {"$exists": False}}]},
+      ]
+    },
+    {"$set": {"pending_referrer": referrer_id}},
+    upsert=False,
+  )
+  return bool(getattr(result, "modified_count", 0) or getattr(result, "matched_count", 0))
+
+
+async def get_pending_referrer(user_id: int) -> int | None:
+  user = await get_user(int(user_id))
+  value = (user or {}).get("pending_referrer")
+  if value is None:
+    return None
+  try:
+    return int(value)
+  except (TypeError, ValueError):
+    return None
+
+
+async def clear_pending_referrer(user_id: int) -> None:
+  await _ensure_users_index()
+  await users_collection.update_one(
+    {"$or": [{"user_id": int(user_id)}, {"_id": int(user_id)}]},
+    {"$set": {"pending_referrer": None}},
+    upsert=False,
+  )
+
+
+async def is_force_sub_verified(user_id: int) -> bool:
+  user = await get_user(int(user_id))
+  return bool((user or {}).get("force_sub_verified", False))
+
+
+async def mark_force_sub_verified(user_id: int) -> None:
+  await _ensure_users_index()
+  await users_collection.update_one(
+    {"$or": [{"user_id": int(user_id)}, {"_id": int(user_id)}]},
+    {
+      "$set": {
+        "force_sub_verified": True,
+        "force_sub_verified_at": datetime.now(timezone.utc),
+      },
+    },
+    upsert=False,
+  )
 
 
 async def increment_user_referrals(user_id: int, amount: int = 1) -> None:
@@ -102,6 +165,24 @@ async def increment_user_referrals(user_id: int, amount: int = 1) -> None:
   await users_collection.update_one(
     {"$or": [{"user_id": int(user_id)}, {"_id": int(user_id)}]},
     {"$inc": {"referrals": int(amount)}},
+    upsert=False,
+  )
+
+
+async def increment_user_likes(user_id: int, amount: int) -> None:
+  await _ensure_users_index()
+  await users_collection.update_one(
+    {"$or": [{"user_id": int(user_id)}, {"_id": int(user_id)}]},
+    {"$inc": {"likes": int(amount)}},
+    upsert=False,
+  )
+
+
+async def reward_user_referral(user_id: int, likes: int) -> None:
+  await _ensure_users_index()
+  await users_collection.update_one(
+    {"$or": [{"user_id": int(user_id)}, {"_id": int(user_id)}]},
+    {"$inc": {"referrals": 1, "likes": int(likes)}},
     upsert=False,
   )
 
