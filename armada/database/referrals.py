@@ -1,79 +1,228 @@
+from __future__ import annotations
+
 from datetime import datetime, timezone
+from html import escape
+from typing import Final
 
 from armada.__init__ import async_db
 from armada.database.users import (
-	clear_pending_referrer,
-	get_pending_referrer,
+	add_user,
 	get_user,
+	mark_referral_rewarded,
 	reward_user_referral,
 	set_pending_referrer,
 	set_user_referrer,
 )
+from pyrogram.enums import ParseMode
+from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 _INDEX_READY = False
-REFERRAL_REWARD_LIKES = 10
+
+REFERRAL_RECORDS_COLLECTION = async_db["referrals"]
+PENDING_REFERRALS_COLLECTION = async_db["pending_referrals"]
+
+REFERRAL_REWARD_TIERS: dict[str, int] = {
+	"tier_1": 10,
+	"after_first_withdrawal": 15,
+}
+
+DEFAULT_REFERRAL_TIER: Final[str] = "tier_1"
 
 
-def _get_collection():
-	return async_db["referrals"]
-
-
-async def _ensure_index() -> None:
+async def ensure_indexes() -> None:
 	global _INDEX_READY
 	if _INDEX_READY:
 		return
 
-	collection = _get_collection()
-	await collection.create_index("referred_id", unique=True)
-	await collection.create_index("referrer_id")
+	await REFERRAL_RECORDS_COLLECTION.create_index("referrer_id")
+	await REFERRAL_RECORDS_COLLECTION.create_index("referred_user_id", unique=True)
+	await PENDING_REFERRALS_COLLECTION.create_index("user_id", unique=True)
+	await PENDING_REFERRALS_COLLECTION.create_index("pending_referrer")
 	_INDEX_READY = True
 
 
-async def register_referral(referrer_id: int, referred_id: int) -> bool:
-	await _ensure_index()
+def get_referral_reward(user_doc: dict | None = None) -> int:
+	user_doc = user_doc or {}
+	if bool(user_doc.get("first_withdrawal_done", False)):
+		return int(REFERRAL_REWARD_TIERS["after_first_withdrawal"])
+	return int(REFERRAL_REWARD_TIERS[DEFAULT_REFERRAL_TIER])
+
+
+async def get_reward_for_user(user_id: int) -> int:
+	user_doc = await get_user(int(user_id))
+	return get_referral_reward(user_doc)
+
+
+async def ensure_pending_referral(user_id: int, referrer_id: int) -> bool:
+	await ensure_indexes()
+	user_id = int(user_id)
 	referrer_id = int(referrer_id)
-	referred_id = int(referred_id)
-	if referrer_id == referred_id:
+	if user_id == referrer_id:
 		return False
 
-	stored = await set_user_referrer(referred_id, referrer_id)
-	if not stored:
-		return False
-
-	collection = _get_collection()
-	try:
-		await collection.insert_one(
-			{
-				"referrer_id": referrer_id,
-				"referred_id": referred_id,
+	pending = await PENDING_REFERRALS_COLLECTION.find_one_and_update(
+		{"user_id": user_id},
+		{
+			"$set": {
+				"user_id": user_id,
+				"pending_referrer": referrer_id,
+				"referral_rewarded": False,
+				"updated_at": datetime.now(timezone.utc),
+			},
+			"$setOnInsert": {
 				"created_at": datetime.now(timezone.utc),
-			}
-		)
-	except DuplicateKeyError:
+			},
+		},
+		upsert=True,
+		return_document=ReturnDocument.AFTER,
+	)
+	if pending is None:
 		return False
 
-	await reward_user_referral(referrer_id, REFERRAL_REWARD_LIKES)
+	await set_pending_referrer(user_id, referrer_id)
 	return True
 
 
-async def save_referral_intent(referrer_id: int, referred_id: int) -> bool:
+async def get_pending_referral(user_id: int) -> dict | None:
+	await ensure_indexes()
+	return await PENDING_REFERRALS_COLLECTION.find_one({"user_id": int(user_id)}, {"_id": 0})
+
+
+async def clear_pending_referral(user_id: int) -> None:
+	await ensure_indexes()
+	await PENDING_REFERRALS_COLLECTION.delete_one({"user_id": int(user_id)})
+
+
+async def release_pending_referral(user_id: int) -> None:
+	await ensure_indexes()
+	await PENDING_REFERRALS_COLLECTION.update_one(
+		{"user_id": int(user_id)},
+		{
+			"$set": {
+				"referral_rewarded": False,
+				"rewarded_at": None,
+			}
+		},
+		upsert=False,
+	)
+
+
+async def create_referral_record(referrer_id: int, referred_user_id: int, reward: int) -> bool:
+	await ensure_indexes()
+	try:
+		await REFERRAL_RECORDS_COLLECTION.insert_one(
+			{
+				"referrer_id": int(referrer_id),
+				"referred_user_id": int(referred_user_id),
+				"reward": int(reward),
+				"created_at": datetime.now(timezone.utc),
+			}
+		)
+		return True
+	except DuplicateKeyError:
+		return False
+
+
+async def build_referral_message(referred_user_id: int, reward: int, referrer_balance: int, referrer_total_referrals: int) -> str:
+	user_doc = await get_user(int(referred_user_id))
+	display_name = "referred user"
+	if user_doc:
+		first_name = str(user_doc.get("first_name") or "").strip()
+		last_name = str(user_doc.get("last_name") or "").strip()
+		user_name = " ".join(part for part in [first_name, last_name] if part).strip()
+		if user_name:
+			display_name = user_name
+		username = str(user_doc.get("username") or "").strip().lstrip("@")
+		if username:
+			display_name = f"@{username}"
+	mention_line = f'👤 User: <a href="tg://user?id={int(referred_user_id)}">{escape(display_name)}</a>'
+	return (
+		"🎉 New Referral!\n\n"
+		"You referred:\n\n"
+		f"{mention_line}\n"
+		f"🆔 User ID: {int(referred_user_id)}\n\n"
+		f"❤️ Reward Earned: +{int(reward)} Hearts\n\n"
+		f"💰 Current Balance: {int(referrer_balance)} Hearts\n\n"
+		f"👥 Total Referrals: {int(referrer_total_referrals)}"
+	)
+
+
+async def notify_referrer(client, referrer_id: int, referred_user_id: int, reward: int) -> None:
+	referrer_doc = await get_user(int(referrer_id))
+	if not referrer_doc:
+		return
+
+	balance = int((referrer_doc.get("balance", 0) or 0))
+	total_referrals = int((referrer_doc.get("total_referrals", referrer_doc.get("referrals", 0)) or 0))
+	text = await build_referral_message(referred_user_id, reward, balance, total_referrals)
+	await client.send_message(int(referrer_id), text, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
+
+
+async def save_referral_intent(referrer_id: int, referred_user_id: int) -> bool:
+	await ensure_indexes()
 	referrer_id = int(referrer_id)
-	referred_id = int(referred_id)
-	if referrer_id == referred_id:
+	referred_user_id = int(referred_user_id)
+	if referrer_id == referred_user_id:
 		return False
 	if not await get_user(referrer_id):
 		return False
-	return await set_pending_referrer(referred_id, referrer_id)
+	return await ensure_pending_referral(referred_user_id, referrer_id)
 
 
-async def finalize_pending_referral(referred_id: int) -> bool:
-	referred_id = int(referred_id)
-	referrer_id = await get_pending_referrer(referred_id)
-	if referrer_id is None:
-		return False
+async def claim_pending_referral(referred_user_id: int) -> dict | None:
+	"""Atomically claim a pending referral for reward processing."""
+	await ensure_indexes()
+	claimed = await PENDING_REFERRALS_COLLECTION.find_one_and_update(
+		{
+			"user_id": int(referred_user_id),
+			"referral_rewarded": {"$ne": True},
+		},
+		{
+			"$set": {
+				"referral_rewarded": True,
+				"rewarded_at": datetime.now(timezone.utc),
+			}
+		},
+		return_document=ReturnDocument.AFTER,
+	)
+	return claimed or None
 
-	try:
-		return await register_referral(referrer_id, referred_id)
-	finally:
-		await clear_pending_referrer(referred_id)
+
+async def finalize_pending_referral(referred_user_id: int, client=None) -> dict | None:
+	await ensure_indexes()
+	referred_user_id = int(referred_user_id)
+	claimed = await claim_pending_referral(referred_user_id)
+	if not claimed:
+		return None
+
+	referrer_id = int(claimed.get("pending_referrer") or 0)
+	if referrer_id <= 0:
+		await clear_pending_referral(referred_user_id)
+		return None
+
+	user_doc = await get_user(referred_user_id)
+	if not user_doc:
+		await clear_pending_referral(referred_user_id)
+		return None
+
+	reward = get_referral_reward(user_doc)
+	if not await create_referral_record(referrer_id, referred_user_id, reward):
+		await release_pending_referral(referred_user_id)
+		return None
+
+	await set_user_referrer(referred_user_id, referrer_id)
+	await reward_user_referral(referrer_id, reward)
+	await mark_referral_rewarded(referred_user_id, True)
+	if client is not None:
+		try:
+			await notify_referrer(client, referrer_id, referred_user_id, reward)
+		except Exception:
+			pass
+	await clear_pending_referral(referred_user_id)
+
+	return {
+		"referrer_id": referrer_id,
+		"referred_user_id": referred_user_id,
+		"reward": reward,
+	}

@@ -65,7 +65,7 @@ async def enforce_access(client, update) -> bool:
 		if await check_force_sub(client, user_id):
 			await clear_force_sub_prompt(user_id)
 			try:
-				await finalize_pending_referral(user_id)
+				await finalize_pending_referral(user_id, client=client)
 			except Exception:
 				logger.exception("failed to finalize pending referral for %s", user_id)
 			return True

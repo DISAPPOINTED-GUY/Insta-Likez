@@ -43,7 +43,7 @@ async def verify_force_sub_callback(client, query) -> None:
 		return
 
 	try:
-		await finalize_pending_referral(user_id)
+		await finalize_pending_referral(user_id, client=client)
 	except Exception:
 		logger.exception("[FORCE_SUB] failed to finalize pending referral user=%s", user_id)
 

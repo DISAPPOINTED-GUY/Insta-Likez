@@ -11,25 +11,30 @@ _PROOFS_URL_ENV_KEYS = ("PROOFS_CHANNEL_URL", "WITHDRAWAL_PROOFS_URL", "PROOFS_U
 
 
 def _dashboard_text(user_doc: dict | None) -> str:
-	likes = int((user_doc or {}).get("likes", 0) or 0)
-	referrals = int((user_doc or {}).get("referrals", 0) or 0)
+	balance = int((user_doc or {}).get("balance", 0) or 0)
+	referrals = int((user_doc or {}).get("total_referrals", (user_doc or {}).get("referrals", 0)) or 0)
 	return (
-		f"💰 Likes: {likes}\n"
+		f"💰 Balance: {balance} Hearts\n"
 		f"👥 Referrals: {referrals}\n\n"
-		"━━━━━━━━━━━━━━\n\n"
-		"Earn free Instagram likes by inviting friends."
+		"━━━━━━━━━━━━━━━━\n\n"
+		"Earn Hearts by inviting friends."
 	)
 
 
 async def _ensure_user(client, message):
 	user = getattr(message, "from_user", None)
 	if not user:
-		return None
+		return None, False
 
 	user_id = int(user.id)
+	existing_user = await get_user(user_id)
+	if existing_user:
+		await update_last_active(user_id)
+		return existing_user, False
+
 	await add_user(user_id)
 	await update_last_active(user_id)
-	return await get_user(user_id)
+	return await get_user(user_id), True
 
 
 async def _get_bot_username(client) -> str:
@@ -68,35 +73,33 @@ async def start_command(client, message):
 		getattr(getattr(message, "from_user", None), "id", None),
 		getattr(getattr(message, "chat", None), "id", None),
 	)
-	user_doc = await _ensure_user(client, message)
+	user_doc, is_new_user = await _ensure_user(client, message)
 
 	command = list(getattr(message, "command", None) or [])
-	if len(command) > 1 and user_doc:
+	user_id = int(getattr(getattr(message, "from_user", None), "id", 0) or 0)
+
+	if len(command) > 1 and is_new_user and user_doc:
 		try:
 			referrer_id = int(command[1])
 		except (TypeError, ValueError):
 			referrer_id = 0
 
-		user_id = int(user_doc.get("_id") or user_doc.get("user_id") or 0)
 		if referrer_id and referrer_id != user_id:
-			referrer_doc = await get_user(referrer_id)
-			if referrer_doc:
-				try:
-					await save_referral_intent(referrer_id, user_id)
-				except Exception:
-					logger.exception("Failed to store referral intent referrer=%s referred=%s", referrer_id, user_id)
+			try:
+				await save_referral_intent(referrer_id, user_id)
+			except Exception:
+				logger.exception("Failed to store referral intent referrer=%s referred=%s", referrer_id, user_id)
 
 	if not user_doc:
 		return
 
-	user_id = int(user_doc.get("_id") or user_doc.get("user_id") or 0)
 	if not await check_force_sub(client, user_id):
 		await send_force_sub_prompt(client, message)
 		return
 
 	await clear_force_sub_prompt(user_id)
 	try:
-		await finalize_pending_referral(user_id)
+		await finalize_pending_referral(user_id, client=client)
 	except Exception:
 		logger.exception("Failed to finalize pending referral referred=%s", user_id)
 
@@ -124,11 +127,11 @@ async def dashboard_callbacks(client, query):
 	if data == "invite_friends":
 		bot_username = await _get_bot_username(client)
 		referral_link = f"https://t.me/{bot_username}?start={user_id}" if bot_username else ""
-		referrals = int((user_doc or {}).get("referrals", 0) or 0)
+		referrals = int((user_doc or {}).get("total_referrals", (user_doc or {}).get("referrals", 0)) or 0)
 		text = (
 			"👥 Invite Friends\n\n"
 			"Earn:\n"
-			"10 Likes Per Referral\n\n"
+			"10 Hearts Per Referral\n\n"
 			"Your Referral Link:\n\n"
 			f"{referral_link}\n\n"
 			f"Current Referrals:\n{referrals}"
@@ -137,13 +140,13 @@ async def dashboard_callbacks(client, query):
 		return
 
 	if data == "balance":
-		likes = int((user_doc or {}).get("likes", 0) or 0)
-		referrals = int((user_doc or {}).get("referrals", 0) or 0)
+		balance = int((user_doc or {}).get("balance", 0) or 0)
+		referrals = int((user_doc or {}).get("total_referrals", (user_doc or {}).get("referrals", 0)) or 0)
 		withdrawals = int((user_doc or {}).get("withdrawals", 0) or 0)
 		first_withdrawal_done = bool((user_doc or {}).get("first_withdrawal_done", False))
 		text = (
 			"💰 Balance\n\n"
-			f"Likes: {likes}\n"
+			f"Hearts: {balance}\n"
 			f"Referrals: {referrals}\n"
 			f"Withdrawals: {withdrawals}\n"
 			f"First Withdrawal: {'Completed' if first_withdrawal_done else 'Not Completed'}"

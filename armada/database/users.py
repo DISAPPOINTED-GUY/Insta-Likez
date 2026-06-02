@@ -46,10 +46,14 @@ async def add_user(user_id: int) -> None:
         "first_seen": now,
         "joined_at": now,
         "likes": 0,
+        "balance": 0,
         "referrals": 0,
+        "total_referrals": 0,
         "withdrawals": 0,
         "referred_by": None,
         "pending_referrer": None,
+        "referral_rewarded": False,
+        "referral_rewarded_at": None,
         "force_sub_verified": False,
         "force_sub_verified_at": None,
         "first_withdrawal_done": False,
@@ -164,7 +168,7 @@ async def increment_user_referrals(user_id: int, amount: int = 1) -> None:
   await _ensure_users_index()
   await users_collection.update_one(
     {"$or": [{"user_id": int(user_id)}, {"_id": int(user_id)}]},
-    {"$inc": {"referrals": int(amount)}},
+    {"$inc": {"referrals": int(amount), "total_referrals": int(amount)}},
     upsert=False,
   )
 
@@ -173,7 +177,7 @@ async def increment_user_likes(user_id: int, amount: int) -> None:
   await _ensure_users_index()
   await users_collection.update_one(
     {"$or": [{"user_id": int(user_id)}, {"_id": int(user_id)}]},
-    {"$inc": {"likes": int(amount)}},
+    {"$inc": {"likes": int(amount), "balance": int(amount)}},
     upsert=False,
   )
 
@@ -182,7 +186,21 @@ async def reward_user_referral(user_id: int, likes: int) -> None:
   await _ensure_users_index()
   await users_collection.update_one(
     {"$or": [{"user_id": int(user_id)}, {"_id": int(user_id)}]},
-    {"$inc": {"referrals": 1, "likes": int(likes)}},
+    {"$inc": {"referrals": 1, "total_referrals": 1, "likes": int(likes), "balance": int(likes)}},
+    upsert=False,
+  )
+
+
+async def mark_referral_rewarded(user_id: int, rewarded: bool = True) -> None:
+  await _ensure_users_index()
+  await users_collection.update_one(
+    {"$or": [{"user_id": int(user_id)}, {"_id": int(user_id)}]},
+    {
+      "$set": {
+        "referral_rewarded": bool(rewarded),
+        "referral_rewarded_at": datetime.now(timezone.utc) if rewarded else None,
+      }
+    },
     upsert=False,
   )
 

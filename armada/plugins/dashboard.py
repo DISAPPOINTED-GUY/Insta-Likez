@@ -10,7 +10,7 @@ async def dashboard_command(client, message):
 		getattr(getattr(message, "from_user", None), "id", None),
 		getattr(getattr(message, "chat", None), "id", None),
 	)
-	user_doc = await _ensure_user(client, message)
+	user_doc, _ = await _ensure_user(client, message)
 	if not user_doc:
 		return
 	if not await enforce_access(client, message):
