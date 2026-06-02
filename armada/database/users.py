@@ -58,6 +58,8 @@ async def add_user(user_id: int) -> None:
         "force_sub_verified_at": None,
         "first_withdrawal_done": False,
         "last_bonus": None,
+        "last_bonus_claim": None,
+        "total_bonus_claims": 0,
       },
       "$set": {
         "last_active": now,

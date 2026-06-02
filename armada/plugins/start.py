@@ -1,6 +1,16 @@
 import os
 
 from armada.__init__ import InlineKeyboardButton, InlineKeyboardMarkup, bot, filters, logger
+from armada.database.daily_bonus import (
+	bonus_claim_guard,
+	build_bonus_cooldown_message,
+	build_bonus_result_message,
+	claim_daily_bonus,
+	get_bonus_reward,
+	get_daily_bonus_remaining_seconds,
+	JACKPOT_ROLL,
+	send_bonus_jackpot_reaction,
+)
 from armada.database.referrals import finalize_pending_referral, save_referral_intent
 from armada.database.users import add_user, get_user, update_last_active
 from armada.utils.access_gate import enforce_access
@@ -155,7 +165,37 @@ async def dashboard_callbacks(client, query):
 		return
 
 	if data == "daily_bonus":
-		await query.message.edit_text("🚧 Coming Soon", reply_markup=get_back_keyboard())
+		async with bonus_claim_guard(user_id):
+			try:
+				user_doc = await get_user(user_id)
+				remaining_seconds = get_daily_bonus_remaining_seconds((user_doc or {}).get("last_bonus_claim"))
+				if remaining_seconds > 0:
+					await query.message.edit_text(build_bonus_cooldown_message(remaining_seconds), reply_markup=get_back_keyboard())
+					return
+
+				dice_message = await client.send_dice(chat_id=user_id, emoji="🎲")
+				roll = int(getattr(getattr(dice_message, "dice", None), "value", 0) or 0)
+				reward = get_bonus_reward(roll)
+				if reward <= 0:
+					await query.message.edit_text("⚠️ Daily Bonus could not be processed.", reply_markup=get_back_keyboard())
+					return
+
+				if roll == JACKPOT_ROLL:
+					await send_bonus_jackpot_reaction(client, user_id, int(getattr(dice_message, "id", 0) or 0))
+
+				claimed_user = await claim_daily_bonus(user_id, roll)
+				if not claimed_user:
+					latest_user = await get_user(user_id)
+					remaining_seconds = get_daily_bonus_remaining_seconds((latest_user or {}).get("last_bonus_claim"))
+					await query.message.edit_text(build_bonus_cooldown_message(remaining_seconds), reply_markup=get_back_keyboard())
+					return
+
+				balance = int((claimed_user or {}).get("balance", 0) or 0)
+				text = build_bonus_result_message(roll, reward, balance)
+				await query.message.edit_text(text, reply_markup=get_back_keyboard())
+			except Exception:
+				logger.exception("Daily bonus flow failed for user=%s", user_id)
+				await query.message.edit_text("⚠️ Daily Bonus is temporarily unavailable.", reply_markup=get_back_keyboard())
 		return
 
 	if data == "withdraw":
