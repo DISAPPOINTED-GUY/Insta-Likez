@@ -284,3 +284,34 @@ async def remove_pending_requests(user_id: int, channel_ids: List[int]) -> None:
     ]
     if evidence_ids:
         await pending_requests_collection.delete_many({"_id": {"$in": evidence_ids}})
+
+
+invite_link_cache_collection = async_db["invite_link_cache"]
+
+
+async def get_cached_invite_link(channel_id: int) -> Optional[str]:
+    await invite_link_cache_collection.create_index("channel_id", unique=True)
+    doc = await invite_link_cache_collection.find_one({"channel_id": int(channel_id)})
+    if not doc:
+        return None
+    expires_at = doc.get("expires_at", 0)
+    if time.time() > expires_at:
+        return None
+    return doc.get("invite_link")
+
+
+async def set_cached_invite_link(channel_id: int, invite_link: str) -> None:
+    await invite_link_cache_collection.create_index("channel_id", unique=True)
+    expires_at = int(time.time()) + 24 * 3600
+    await invite_link_cache_collection.update_one(
+        {"channel_id": int(channel_id)},
+        {
+            "$set": {
+                "channel_id": int(channel_id),
+                "invite_link": str(invite_link),
+                "expires_at": expires_at,
+            }
+        },
+        upsert=True,
+    )
+

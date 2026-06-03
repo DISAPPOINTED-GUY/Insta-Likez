@@ -5,6 +5,10 @@ from armada.database.forcesub_channels import (
 	get_force_sub_channels as _get_registry_channels,
 	get_pending_request_channel_ids,
 	remove_pending_requests,
+	get_cached_invite_link,
+	set_cached_invite_link,
+	remove_pending_request,
+	has_pending_request,
 )
 from armada.database.users import is_force_sub_verified, mark_force_sub_verified
 from armada.utils.message_safe import safe_send_message
@@ -41,22 +45,35 @@ async def get_unjoined_channels(client, user_id: int, channels: list | None = No
 		return []
 
 	valid_statuses = {"member", "administrator", "owner", "creator"}
+	unjoined = []
+	for channel in channel_ids:
+		channel_id = int(channel)
+		is_member = False
+		try:
+			member = await client.get_chat_member(channel_id, int(user_id))
+			if member.status.value in valid_statuses:
+				is_member = True
+		except UserNotParticipant:
+			pass
+		except Exception as exc:
+			logger.warning(f"Force-sub check failed for channel {channel_id}: {exc}")
 
-	async def _collect_unjoined(target_client) -> list[int]:
-		unjoined = []
-		for channel in channel_ids:
-			try:
-				member = await target_client.get_chat_member(channel, int(user_id))
-				if member.status.value not in valid_statuses:
-					unjoined.append(channel)
-			except UserNotParticipant:
-				unjoined.append(channel)
-			except Exception as exc:
-				logger.warning(f"Force-sub check failed for channel {channel}: {exc}")
-				unjoined.append(channel)
-		return unjoined
+		if is_member:
+			# Live check succeeded. Delete join-request evidence as they are active member.
+			await remove_pending_request(int(user_id), channel_id)
+			continue
 
-	return await _collect_unjoined(client)
+		# Secondary check: Join Request Evidence
+		has_evidence = await has_pending_request(int(user_id), channel_id)
+		if has_evidence:
+			# Evidence found: request is pending, they satisfy verification for now.
+			continue
+
+		# Fail: neither check succeeded.
+		unjoined.append(channel_id)
+
+	return unjoined
+
 
 
 async def check_force_sub(client, user_id: int, channels: list | None = None) -> bool:
@@ -80,31 +97,63 @@ async def verify_force_sub_channels(client, user_id: int, channels: list | None 
 		await mark_force_sub_verified(int(user_id))
 		return True, "NO_CHANNELS", 0
 
+	registry = {
+		int(doc.get("channel_id")): doc
+		for doc in await _get_registry_channels()
+	}
+
+	async def _determine_reason(fail_chan_id: int) -> str:
+		channel_doc = registry.get(fail_chan_id, {})
+		username = channel_doc.get("username") or channel_doc.get("channel_username")
+		if not username:
+			try:
+				chat = await client.get_chat(fail_chan_id)
+				username = getattr(chat, "username", None)
+			except Exception:
+				pass
+		return "NOT_MEMBER" if username else "MISSING_EVIDENCE"
+
 	if await is_force_sub_verified(int(user_id)):
 		unjoined = await get_unjoined_channels(client, int(user_id), channel_ids)
 		if unjoined:
-			return False, "NOT_MEMBER", int(unjoined[0])
+			fail_chan = int(unjoined[0])
+			reason = await _determine_reason(fail_chan)
+			return False, reason, fail_chan
 		return True, "ALREADY_VERIFIED", 0
 
-	# Historical evidence is required only for the first transition into verified state.
-	evidence_channel_ids = await get_pending_request_channel_ids(int(user_id), channel_ids)
-	for channel_id in channel_ids:
-		if int(channel_id) not in evidence_channel_ids:
-			return False, "MISSING_EVIDENCE", int(channel_id)
+	valid_statuses = {"member", "administrator", "owner", "creator"}
 
+	for channel_id in channel_ids:
+		channel_id = int(channel_id)
+		
+		# Step 1: Live Membership Check
+		is_member = False
 		try:
 			member = await client.get_chat_member(channel_id, int(user_id))
-			if member.status.value in {"member", "administrator", "owner", "creator"}:
-				continue
+			if member.status.value in valid_statuses:
+				is_member = True
 		except UserNotParticipant:
 			pass
 		except Exception as exc:
 			logger.warning("Force-sub member check failed for channel %s: %s", channel_id, exc)
 
-		return False, "NOT_MEMBER", int(channel_id)
+		if is_member:
+			# Live check succeeded. Delete join-request evidence as they are active member.
+			await remove_pending_request(int(user_id), channel_id)
+			continue
 
+		# Step 2: Join Request Evidence Check
+		has_evidence = await has_pending_request(int(user_id), channel_id)
+		if has_evidence:
+			# Evidence found: request is pending, they satisfy verification for now.
+			continue
+
+		# Step 3: Neither succeeded -> Verification fails.
+		reason = await _determine_reason(channel_id)
+		return False, reason, channel_id
+
+	# All channels passed verification (either active member or pending request evidence).
 	await mark_force_sub_verified(int(user_id))
-	await remove_pending_requests(int(user_id), channel_ids)
 	return True, "VERIFIED", 0
 
 
@@ -124,23 +173,48 @@ async def get_invite_links(client, channels: list = None) -> list:
 		channel_id = int(channel)
 		channel_doc = registry.get(channel_id, {})
 		title = str(channel_doc.get("title") or channel_doc.get("channel_title") or "Channel")
-		url = str(channel_doc.get("invite_url") or channel_doc.get("channel_link") or "").strip()
+		
+		# Initialize username and url from DB fallback
 		username = str(channel_doc.get("username") or channel_doc.get("channel_username") or "").strip().lstrip("@")
-		if not url and username:
-			url = f"https://t.me/{username}"
+		url = ""
+		
 		try:
 			chat = await client.get_chat(channel_id)
 			title = getattr(chat, "title", None) or title
-			url = url or getattr(chat, "invite_link", None)
-			if not url:
-				invite = await client.create_chat_invite_link(channel_id)
-				url = getattr(invite, "invite_link", None)
-			if url:
-				links.append((title, url))
+			username = getattr(chat, "username", None) or username
 		except Exception as exc:
-			logger.warning("Could not fetch invite link for channel %s: %s", channel_id, exc)
-			if url:
-				links.append((title, url))
+			logger.warning("Could not fetch chat metadata for channel %s: %s", channel_id, exc)
+
+		if username:
+			url = f"https://t.me/{username}"
+		else:
+			# Private channel: check cache first
+			cached_url = await get_cached_invite_link(channel_id)
+			if cached_url:
+				url = cached_url
+			else:
+				# Generate new invite link with join request
+				try:
+					invite = await client.create_chat_invite_link(channel_id, creates_join_request=True)
+					url = getattr(invite, "invite_link", None)
+				except TypeError:
+					# Fallback if creates_join_request parameter is not supported by Pyrogram version
+					try:
+						invite = await client.create_chat_invite_link(channel_id)
+						url = getattr(invite, "invite_link", None)
+					except Exception as inner_exc:
+						logger.warning("Could not generate standard invite link for channel %s: %s", channel_id, inner_exc)
+				except Exception as exc:
+					logger.warning("Could not generate invite link with creates_join_request for channel %s: %s", channel_id, exc)
+
+				if url:
+					await set_cached_invite_link(channel_id, url)
+				else:
+					# Fallback to whatever URL is in the DB
+					url = str(channel_doc.get("invite_url") or channel_doc.get("channel_link") or "").strip()
+
+		if url:
+			links.append((title, url))
 
 	return links
 
