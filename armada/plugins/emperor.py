@@ -1,0 +1,247 @@
+from armada.__init__ import bot, filters, InlineKeyboardMarkup, InlineKeyboardButton, logger, async_user_state_collection
+from armada.utils.auth import is_emperor
+from armada.utils.ui_builder import build_channel_keyboard
+from armada.utils.keyboards import get_emperor_dashboard_keyboard
+from armada.database.forcesub_channels import get_all_channels, remove_channel_by_id
+
+
+async def store_emperor_state(user_id: int, state: str, chat_id: int | None = None, message_id: int | None = None):
+	await async_user_state_collection.update_one(
+		{"user_id": int(user_id)},
+		{"$set": {"emperor_state": state, "emperor_chat_id": chat_id, "emperor_message_id": message_id}},
+		upsert=True
+	)
+
+
+async def get_emperor_state(user_id: int) -> dict:
+	doc = await async_user_state_collection.find_one({"user_id": int(user_id)})
+	return doc or {}
+
+
+async def clear_emperor_state(user_id: int):
+	await async_user_state_collection.update_one(
+		{"user_id": int(user_id)},
+		{"$unset": {"emperor_state": "", "emperor_chat_id": "", "emperor_message_id": ""}}
+	)
+
+
+
+@bot.on_callback_query(filters.regex(r"^emperor:force_sub_main$"))
+async def emperor_force_sub_main(client, query):
+	user = getattr(query, "from_user", None)
+	if not user or not await is_emperor(user.id):
+		await query.answer("🚫 Emperor access required.", show_alert=True)
+		return
+
+	await query.answer()
+	channels = await get_all_channels()
+	
+	text = (
+		"🛡️ **Force Sub Manager**\n\n"
+		"Manage required channels for force subscription.\n"
+		f"Total channels: {len(channels)}"
+	)
+
+	# Build keyboard with Add button
+	markup = build_channel_keyboard(channels, "emperor:fs_manage")
+	buttons = list(markup.inline_keyboard)
+	
+	# Insert Add Channel button before the close button
+	buttons.insert(-1, [InlineKeyboardButton("➕ Add Channel", callback_data="emperor:fs_add")])
+	# Insert Back button
+	buttons.insert(-1, [InlineKeyboardButton("🔙 Back", callback_data="emperor:dashboard")])
+	
+	markup = InlineKeyboardMarkup(buttons)
+	
+	await query.message.edit_text(text, reply_markup=markup)
+
+
+@bot.on_callback_query(filters.regex(r"^emperor:dashboard$"))
+async def emperor_dashboard_back(client, query):
+	user = getattr(query, "from_user", None)
+	if not user or not await is_emperor(user.id):
+		await query.answer("🚫 Emperor access required.", show_alert=True)
+		return
+
+	await query.answer()
+	text = (
+		"⚙️ **Emperor Dashboard**\n\n"
+		"Welcome to the management panel.\n"
+		"Use the buttons below to manage bot configuration."
+	)
+	await query.message.edit_text(text, reply_markup=get_emperor_dashboard_keyboard())
+
+
+@bot.on_callback_query(filters.regex(r"^emperor:fs_manage:(-?\d+)$"))
+async def emperor_fs_manage_channel(client, query):
+	user = getattr(query, "from_user", None)
+	if not user or not await is_emperor(user.id):
+		await query.answer("🚫 Emperor access required.", show_alert=True)
+		return
+
+	channel_id = int(query.matches[0].group(1))
+	await query.answer()
+	
+	channels = await get_all_channels()
+	channel_info = next((c for c in channels if c.get("channel_id") == channel_id), None)
+	
+	if not channel_info:
+		await query.message.edit_text("⚠️ Channel not found.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Back", callback_data="emperor:force_sub_main")]]))
+		return
+
+	title = channel_info.get("title") or "Unknown"
+	username = channel_info.get("username") or ""
+	
+	text = (
+		"🛠️ **Manage Channel**\n\n"
+		f"**Title**: {title}\n"
+		f"**Username**: @{username}\n"
+		f"**ID**: `{channel_id}`\n\n"
+		"Choose an action below."
+	)
+	
+	markup = InlineKeyboardMarkup([
+		[InlineKeyboardButton("🗑️ Remove", callback_data=f"emperor:fs_remove:{channel_id}")],
+		[InlineKeyboardButton("🔙 Back", callback_data="emperor:force_sub_main")]
+	])
+	
+	await query.message.edit_text(text, reply_markup=markup)
+
+
+@bot.on_callback_query(filters.regex(r"^emperor:fs_remove:(-?\d+)$"))
+async def emperor_fs_remove_channel(client, query):
+	user = getattr(query, "from_user", None)
+	if not user or not await is_emperor(user.id):
+		await query.answer("🚫 Emperor access required.", show_alert=True)
+		return
+
+	channel_id = int(query.matches[0].group(1))
+	await remove_channel_by_id(channel_id)
+	
+	await query.answer("✅ Channel removed.", show_alert=True)
+	
+	# Go back to main manager
+	channels = await get_all_channels()
+	text = (
+		"🛡️ **Force Sub Manager**\n\n"
+		"Manage required channels for force subscription.\n"
+		f"Total channels: {len(channels)}"
+	)
+	markup = build_channel_keyboard(channels, "emperor:fs_manage")
+	buttons = list(markup.inline_keyboard)
+	buttons.insert(-1, [InlineKeyboardButton("➕ Add Channel", callback_data="emperor:fs_add")])
+	buttons.insert(-1, [InlineKeyboardButton("🔙 Back", callback_data="emperor:dashboard")])
+	
+	await query.message.edit_text(text, reply_markup=InlineKeyboardMarkup(buttons))
+
+
+@bot.on_callback_query(filters.regex(r"^emperor:fs_add$"))
+async def emperor_fs_add_channel(client, query):
+	user = getattr(query, "from_user", None)
+	if not user or not await is_emperor(user.id):
+		await query.answer("🚫 Emperor access required.", show_alert=True)
+		return
+
+	await query.answer()
+	
+	text = (
+		"➕ **Add Force Sub Channel**\n\n"
+		"Send the channel ID to add it to the force sub list.\n"
+		"Example: `-1001234567890`\n\n"
+		"Make sure the bot is an admin in the channel!"
+	)
+	
+	markup = InlineKeyboardMarkup([
+		[InlineKeyboardButton("❌ Cancel", callback_data="emperor:fs_cancel_add")]
+	])
+	
+	msg = await query.message.edit_text(text, reply_markup=markup)
+	
+	# Store pending command state
+	await store_emperor_state(user.id, "add_channel", chat_id=msg.chat.id, message_id=msg.id)
+
+
+@bot.on_callback_query(filters.regex(r"^emperor:fs_cancel_add$"))
+async def emperor_fs_cancel_add(client, query):
+	user = getattr(query, "from_user", None)
+	if not user or not await is_emperor(user.id):
+		return
+		
+	await clear_emperor_state(user.id)
+	await query.answer("Cancelled.")
+	
+	# Go back to main manager
+	channels = await get_all_channels()
+	text = (
+		"🛡️ **Force Sub Manager**\n\n"
+		"Manage required channels for force subscription.\n"
+		f"Total channels: {len(channels)}"
+	)
+	markup = build_channel_keyboard(channels, "emperor:fs_manage")
+	buttons = list(markup.inline_keyboard)
+	buttons.insert(-1, [InlineKeyboardButton("➕ Add Channel", callback_data="emperor:fs_add")])
+	buttons.insert(-1, [InlineKeyboardButton("🔙 Back", callback_data="emperor:dashboard")])
+	
+	await query.message.edit_text(text, reply_markup=InlineKeyboardMarkup(buttons))
+
+
+@bot.on_message(filters.private & filters.text & ~filters.command(["start", "dashboard"]))
+async def emperor_fs_text_handler(client, message):
+	user = getattr(message, "from_user", None)
+	if not user or not await is_emperor(user.id):
+		message.continue_propagation()
+		
+	state = await get_emperor_state(user.id)
+	command = state.get("emperor_state")
+	
+	if command != "add_channel":
+		message.continue_propagation()
+		
+	try:
+		channel_id = int(message.text.strip())
+	except ValueError:
+		await message.reply("⚠️ Invalid Channel ID. Please provide a valid numeric ID.")
+		return
+		
+	# Try to get channel info to verify bot is admin
+	try:
+		chat = await client.get_chat(channel_id)
+		title = chat.title
+		username = chat.username
+		
+		# Ensure bot is admin
+		bot_member = await chat.get_member("me")
+		if bot_member.status.value not in {"administrator", "creator"}:
+			await message.reply("⚠️ Bot is not an admin in that channel.")
+			return
+			
+	except Exception as e:
+		await message.reply(f"⚠️ Could not verify channel: {e}\nMake sure the bot is an admin.")
+		return
+		
+	from armada.database.forcesub_channels import add_or_update_channel
+	await add_or_update_channel(channel_id, title=title, username=username)
+	await clear_emperor_state(user.id)
+	
+	await message.reply(f"✅ Channel **{title}** added successfully.")
+	
+	# Update the original message if possible
+	chat_id = state.get("emperor_chat_id")
+	message_id = state.get("emperor_message_id")
+	
+	if chat_id and message_id:
+		try:
+			channels = await get_all_channels()
+			text = (
+				"🛡️ **Force Sub Manager**\n\n"
+				"Manage required channels for force subscription.\n"
+				f"Total channels: {len(channels)}"
+			)
+			markup = build_channel_keyboard(channels, "emperor:fs_manage")
+			buttons = list(markup.inline_keyboard)
+			buttons.insert(-1, [InlineKeyboardButton("➕ Add Channel", callback_data="emperor:fs_add")])
+			buttons.insert(-1, [InlineKeyboardButton("🔙 Back", callback_data="emperor:dashboard")])
+			
+			await client.edit_message_text(chat_id, message_id, text, reply_markup=InlineKeyboardMarkup(buttons))
+		except Exception:
+			pass

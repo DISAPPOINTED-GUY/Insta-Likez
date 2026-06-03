@@ -1,18 +1,24 @@
 from armada.__init__ import bot, filters, logger
-from armada.plugins.start import _ensure_user, _render_dashboard
-from armada.utils.access_gate import enforce_access
+from armada.utils.auth import is_emperor
+from armada.utils.keyboards import get_emperor_dashboard_keyboard
 
 
 @bot.on_message(filters.private & filters.command("dashboard"))
 async def dashboard_command(client, message):
-	logger.info(
-		"[CMD] /dashboard user=%s chat=%s",
-		getattr(getattr(message, "from_user", None), "id", None),
-		getattr(getattr(message, "chat", None), "id", None),
+	user = getattr(message, "from_user", None)
+	if not user:
+		return
+	user_id = int(user.id)
+	
+	logger.info("[CMD] /dashboard user=%s", user_id)
+	
+	if not await is_emperor(user_id):
+		await message.reply("🚫 Emperor access required.")
+		return
+
+	text = (
+		"⚙️ **Emperor Dashboard**\n\n"
+		"Welcome to the management panel.\n"
+		"Use the buttons below to manage bot configuration."
 	)
-	user_doc, _ = await _ensure_user(client, message)
-	if not user_doc:
-		return
-	if not await enforce_access(client, message):
-		return
-	await _render_dashboard(client, message)
+	await message.reply(text, reply_markup=get_emperor_dashboard_keyboard())

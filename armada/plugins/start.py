@@ -15,7 +15,7 @@ from armada.database.referrals import finalize_pending_referral, save_referral_i
 from armada.database.users import add_user, get_user, update_last_active
 from armada.utils.access_gate import enforce_access
 from armada.utils.force_sub import check_force_sub, clear_force_sub_prompt, send_force_sub_prompt
-from armada.utils.keyboards import get_back_keyboard, get_dashboard_keyboard
+from armada.utils.keyboards import get_back_keyboard, get_dashboard_keyboard, get_persistent_keyboard
 
 _PROOFS_URL_ENV_KEYS = ("PROOFS_CHANNEL_URL", "WITHDRAWAL_PROOFS_URL", "PROOFS_URL")
 
@@ -55,10 +55,13 @@ async def _get_bot_username(client) -> str:
 		return ""
 
 
-async def _render_dashboard(client, message, user_doc: dict | None = None):
+async def _render_dashboard(client, message, user_doc: dict | None = None, is_start: bool = False):
 	if user_doc is None:
 		user = getattr(message, "from_user", None)
 		user_doc = await get_user(int(user.id)) if user else None
+
+	if is_start:
+		await message.reply("Welcome to the bot!", reply_markup=get_persistent_keyboard())
 
 	await message.reply(_dashboard_text(user_doc), reply_markup=get_dashboard_keyboard())
 
@@ -113,10 +116,10 @@ async def start_command(client, message):
 	except Exception:
 		logger.exception("Failed to finalize pending referral referred=%s", user_id)
 
-	await _render_dashboard(client, message, await get_user(user_id))
+	await _render_dashboard(client, message, await get_user(user_id), is_start=True)
 
 
-@bot.on_callback_query(filters.regex(r"^(invite_friends|daily_bonus|withdraw|balance|proofs|back_dashboard)$"))
+@bot.on_callback_query(filters.regex(r"^(withdraw|balance|proofs|back_dashboard)$"))
 async def dashboard_callbacks(client, query):
 	data = str(getattr(query, "data", "") or "")
 	user = getattr(query, "from_user", None)
@@ -134,21 +137,6 @@ async def dashboard_callbacks(client, query):
 		await _edit_dashboard(query, user_id)
 		return
 
-	if data == "invite_friends":
-		bot_username = await _get_bot_username(client)
-		referral_link = f"https://t.me/{bot_username}?start={user_id}" if bot_username else ""
-		referrals = int((user_doc or {}).get("total_referrals", (user_doc or {}).get("referrals", 0)) or 0)
-		text = (
-			"👥 Invite Friends\n\n"
-			"Earn:\n"
-			"10 Hearts Per Referral\n\n"
-			"Your Referral Link:\n\n"
-			f"{referral_link}\n\n"
-			f"Current Referrals:\n{referrals}"
-		)
-		await query.message.edit_text(text, reply_markup=get_back_keyboard(), disable_web_page_preview=True)
-		return
-
 	if data == "balance":
 		balance = int((user_doc or {}).get("balance", 0) or 0)
 		referrals = int((user_doc or {}).get("total_referrals", (user_doc or {}).get("referrals", 0)) or 0)
@@ -162,40 +150,6 @@ async def dashboard_callbacks(client, query):
 			f"First Withdrawal: {'Completed' if first_withdrawal_done else 'Not Completed'}"
 		)
 		await query.message.edit_text(text, reply_markup=get_back_keyboard())
-		return
-
-	if data == "daily_bonus":
-		async with bonus_claim_guard(user_id):
-			try:
-				user_doc = await get_user(user_id)
-				remaining_seconds = get_daily_bonus_remaining_seconds((user_doc or {}).get("last_bonus_claim"))
-				if remaining_seconds > 0:
-					await query.message.edit_text(build_bonus_cooldown_message(remaining_seconds), reply_markup=get_back_keyboard())
-					return
-
-				dice_message = await client.send_dice(chat_id=user_id, emoji="🎲")
-				roll = int(getattr(getattr(dice_message, "dice", None), "value", 0) or 0)
-				reward = get_bonus_reward(roll)
-				if reward <= 0:
-					await query.message.edit_text("⚠️ Daily Bonus could not be processed.", reply_markup=get_back_keyboard())
-					return
-
-				if roll == JACKPOT_ROLL:
-					await send_bonus_jackpot_reaction(client, user_id, int(getattr(dice_message, "id", 0) or 0))
-
-				claimed_user = await claim_daily_bonus(user_id, roll)
-				if not claimed_user:
-					latest_user = await get_user(user_id)
-					remaining_seconds = get_daily_bonus_remaining_seconds((latest_user or {}).get("last_bonus_claim"))
-					await query.message.edit_text(build_bonus_cooldown_message(remaining_seconds), reply_markup=get_back_keyboard())
-					return
-
-				balance = int((claimed_user or {}).get("balance", 0) or 0)
-				text = build_bonus_result_message(roll, reward, balance)
-				await query.message.edit_text(text, reply_markup=get_back_keyboard())
-			except Exception:
-				logger.exception("Daily bonus flow failed for user=%s", user_id)
-				await query.message.edit_text("⚠️ Daily Bonus is temporarily unavailable.", reply_markup=get_back_keyboard())
 		return
 
 	if data == "withdraw":
