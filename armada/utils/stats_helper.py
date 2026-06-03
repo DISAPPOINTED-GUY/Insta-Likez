@@ -69,6 +69,15 @@ async def get_global_stats() -> dict:
 		"last_broadcast_status": str(system_stats.get("last_broadcast_status", "unknown") or "unknown"),
 		"total_emperors": len({int(user_id) for user_id in EMPERORS}),
 		"uptime": int(uptime_seconds),
+		# The following are mocked to 0 for now as per requirements
+		"total_referrals": 0,
+		"hearts_distributed": 0,
+		"bonus_claims": 0,
+		"total_orders": 0,
+		"likes_ordered": 0,
+		"total_withdrawals": 0,
+		"total_withdrawal_value": 0,
+		"conversion_rate": 0,
 	}
 
 
@@ -76,7 +85,11 @@ async def get_total_bot_stats() -> dict:
 	"""Public user stats payload."""
 	data = await get_global_stats()
 	return {
-		"historical_users": data["historical_users"],
+		"total_users": data["active_users"],
+		"total_referrals": data["total_referrals"],
+		"hearts_distributed": data["hearts_distributed"],
+		"bonus_claims": data["bonus_claims"],
+		"uptime": data["uptime"],
 	}
 
 

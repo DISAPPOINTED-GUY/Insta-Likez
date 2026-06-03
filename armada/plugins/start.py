@@ -14,21 +14,14 @@ from armada.database.daily_bonus import (
 from armada.database.referrals import finalize_pending_referral, save_referral_intent
 from armada.database.users import add_user, get_user, update_last_active
 from armada.utils.access_gate import enforce_access
+from armada.utils.auth import is_emperor
 from armada.utils.force_sub import check_force_sub, clear_force_sub_prompt, send_force_sub_prompt
 from armada.utils.keyboards import get_back_keyboard, get_dashboard_keyboard, get_persistent_keyboard
 
 _PROOFS_URL_ENV_KEYS = ("PROOFS_CHANNEL_URL", "WITHDRAWAL_PROOFS_URL", "PROOFS_URL")
 
 
-def _dashboard_text(user_doc: dict | None) -> str:
-	balance = int((user_doc or {}).get("balance", 0) or 0)
-	referrals = int((user_doc or {}).get("total_referrals", (user_doc or {}).get("referrals", 0)) or 0)
-	return (
-		f"💰 Balance: {balance} Hearts\n"
-		f"👥 Referrals: {referrals}\n\n"
-		"━━━━━━━━━━━━━━━━\n\n"
-		"Earn Hearts by inviting friends."
-	)
+
 
 
 async def _ensure_user(client, message):
@@ -55,20 +48,7 @@ async def _get_bot_username(client) -> str:
 		return ""
 
 
-async def _render_dashboard(client, message, user_doc: dict | None = None, is_start: bool = False):
-	if user_doc is None:
-		user = getattr(message, "from_user", None)
-		user_doc = await get_user(int(user.id)) if user else None
 
-	if is_start:
-		await message.reply("Welcome to the bot!", reply_markup=get_persistent_keyboard())
-
-	await message.reply(_dashboard_text(user_doc), reply_markup=get_dashboard_keyboard())
-
-
-async def _edit_dashboard(query, user_id: int):
-	user_doc = await get_user(user_id)
-	await query.message.edit_text(_dashboard_text(user_doc), reply_markup=get_dashboard_keyboard())
 
 
 def _proofs_url() -> str:
@@ -116,62 +96,10 @@ async def start_command(client, message):
 	except Exception:
 		logger.exception("Failed to finalize pending referral referred=%s", user_id)
 
-	await _render_dashboard(client, message, await get_user(user_id), is_start=True)
+	await message.reply("Welcome to Insta-Likez!\nUse the buttons below to navigate.", reply_markup=get_persistent_keyboard(await is_emperor(user_id)))
 
 
-@bot.on_callback_query(filters.regex(r"^(withdraw|balance|proofs|back_dashboard)$"))
-async def dashboard_callbacks(client, query):
-	data = str(getattr(query, "data", "") or "")
-	user = getattr(query, "from_user", None)
-	if not user:
-		return
 
-	user_id = int(user.id)
-	if not await enforce_access(client, query):
-		return
-
-	await query.answer()
-	user_doc = await get_user(user_id)
-
-	if data == "back_dashboard":
-		await _edit_dashboard(query, user_id)
-		return
-
-	if data == "balance":
-		balance = int((user_doc or {}).get("balance", 0) or 0)
-		referrals = int((user_doc or {}).get("total_referrals", (user_doc or {}).get("referrals", 0)) or 0)
-		withdrawals = int((user_doc or {}).get("withdrawals", 0) or 0)
-		first_withdrawal_done = bool((user_doc or {}).get("first_withdrawal_done", False))
-		text = (
-			"💰 Balance\n\n"
-			f"Hearts: {balance}\n"
-			f"Referrals: {referrals}\n"
-			f"Withdrawals: {withdrawals}\n"
-			f"First Withdrawal: {'Completed' if first_withdrawal_done else 'Not Completed'}"
-		)
-		await query.message.edit_text(text, reply_markup=get_back_keyboard())
-		return
-
-	if data == "withdraw":
-		await query.message.edit_text("🚧 Coming Soon", reply_markup=get_back_keyboard())
-		return
-
-	if data == "proofs":
-		proofs_url = _proofs_url()
-		if not proofs_url:
-			await query.message.edit_text("🚧 Proofs URL not configured.", reply_markup=get_back_keyboard())
-			return
-
-		await query.message.edit_text(
-			"📢 Withdrawal Proofs\n\nOpen the configured proofs channel below.",
-			reply_markup=InlineKeyboardMarkup(
-				[
-					[InlineKeyboardButton("📢 Open Proofs Channel", url=proofs_url)],
-					[InlineKeyboardButton("🔙 Back", callback_data="back_dashboard")],
-				]
-			),
-		)
-		return
 
 
 @bot.on_callback_query(filters.regex("^close$"))

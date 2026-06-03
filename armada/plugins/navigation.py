@@ -11,17 +11,37 @@ from armada.database.daily_bonus import (
 	send_bonus_jackpot_reaction,
 )
 from armada.utils.access_gate import enforce_access
-from armada.plugins.start import _render_dashboard, _get_bot_username
+from armada.plugins.start import _get_bot_username
+from armada.utils.auth import is_emperor
+from armada.utils.keyboards import get_emperor_dashboard_keyboard
+from armada.utils.stats_helper import get_total_bot_stats, get_emperor_stats
+from datetime import datetime
 
 
-@bot.on_message(filters.private & filters.regex("^📊 Dashboard$"))
-async def nav_dashboard(client, message):
+@bot.on_message(filters.private & filters.regex("^💰 Balance$"))
+async def nav_balance(client, message):
 	user = getattr(message, "from_user", None)
 	if not user:
 		return
 	if not await enforce_access(client, message):
 		return
-	await _render_dashboard(client, message)
+
+	user_doc = await get_user(int(user.id))
+	balance = int((user_doc or {}).get("balance", 0) or 0)
+	referrals = int((user_doc or {}).get("total_referrals", (user_doc or {}).get("referrals", 0)) or 0)
+	bonus_claims = int((user_doc or {}).get("bonus_claims", 0) or 0)
+	tier = str((user_doc or {}).get("tier", "Tier 1") or "Tier 1")
+	eligible = "Yes" if balance >= 50 else "No"
+
+	text = (
+		"💰 **Your Wallet**\n\n"
+		f"❤️ Hearts: {balance}\n\n"
+		f"🏅 Tier: {tier}\n\n"
+		f"👥 Total Referrals: {referrals}\n\n"
+		f"🎲 Bonus Claims: {bonus_claims}\n\n"
+		f"💸 Withdrawal Eligible: {eligible}"
+	)
+	await message.reply(text)
 
 
 @bot.on_message(filters.private & filters.regex("^👥 Referrals$"))
@@ -37,14 +57,18 @@ async def nav_referrals(client, message):
 	bot_username = await _get_bot_username(client)
 	referral_link = f"https://t.me/{bot_username}?start={user_id}" if bot_username else ""
 	referrals = int((user_doc or {}).get("total_referrals", (user_doc or {}).get("referrals", 0)) or 0)
+	hearts_earned = referrals * 10
 	
 	text = (
-		"👥 Invite Friends\n\n"
-		"Earn:\n"
-		"10 Hearts Per Referral\n\n"
-		"Your Referral Link:\n\n"
+		"👥 **Referral Center**\n\n"
+		"🔗 Referral Link:\n"
 		f"{referral_link}\n\n"
-		f"Current Referrals:\n{referrals}"
+		"👥 Total Referrals:\n"
+		f"{referrals}\n\n"
+		"❤️ Total Hearts Earned:\n"
+		f"{hearts_earned}\n\n"
+		"🎁 Current Reward:\n"
+		"+10 Hearts per referral"
 	)
 	await message.reply(text, disable_web_page_preview=True)
 
@@ -91,6 +115,121 @@ async def nav_daily_bonus(client, message):
 			await message.reply("⚠️ Daily Bonus is temporarily unavailable.")
 
 
+@bot.on_message(filters.private & filters.regex("^💸 Withdraw$"))
+async def nav_withdraw(client, message):
+	user = getattr(message, "from_user", None)
+	if not user:
+		return
+	if not await enforce_access(client, message):
+		return
+
+	user_doc = await get_user(int(user.id))
+	balance = int((user_doc or {}).get("balance", 0) or 0)
+	status = "Eligible" if balance >= 50 else "Not Eligible"
+	
+	text = (
+		"💸 **Withdraw**\n\n"
+		"❤️ Current Balance:\n"
+		f"{balance} Hearts\n\n"
+		"Minimum Withdrawal:\n"
+		"50 Hearts\n\n"
+		"Status:\n"
+		f"{status}"
+	)
+	await message.reply(text)
+
+
+@bot.on_message(filters.private & filters.regex("^📸 Proof$"))
+async def nav_proof(client, message):
+	user = getattr(message, "from_user", None)
+	if not user:
+		return
+	if not await enforce_access(client, message):
+		return
+
+	text = (
+		"📸 **Proof Center**\n\n"
+		"Withdrawal proofs and payment proofs will appear here."
+	)
+	await message.reply(text)
+
+
+@bot.on_message(filters.private & filters.regex("^📊 Stats$"))
+async def nav_stats(client, message):
+	user = getattr(message, "from_user", None)
+	if not user:
+		return
+	if not await enforce_access(client, message):
+		return
+
+	user_id = int(user.id)
+	
+	if await is_emperor(user_id):
+		data = await get_emperor_stats()
+		uptime_days = data["uptime"] // 86400
+		text = (
+			"📊 **Empire Statistics**\n\n"
+			"👥 Total Users:\n"
+			f"{data['active_users']:,}\n\n"
+			"👥 Total Referrals:\n"
+			f"{data['total_referrals']:,}\n\n"
+			"❤️ Hearts Distributed:\n"
+			f"{data['hearts_distributed']:,}\n\n"
+			"🎲 Bonus Claims:\n"
+			f"{data['bonus_claims']:,}\n\n"
+			"📦 Total Orders:\n"
+			f"{data['total_orders']:,}\n\n"
+			"❤️ Total Likes Ordered:\n"
+			f"{data['likes_ordered']:,}\n\n"
+			"💸 Total Withdrawals:\n"
+			f"{data['total_withdrawals']:,}\n\n"
+			"💰 Total Withdrawal Value:\n"
+			f"₹{data['total_withdrawal_value']:,}\n\n"
+			"📈 Conversion Rate:\n"
+			f"{data['conversion_rate']}%\n\n"
+			"🕒 Uptime:\n"
+			f"{uptime_days} Days"
+		)
+	else:
+		data = await get_total_bot_stats()
+		start_date = "02 Jun 2026"
+		text = (
+			"📊 **Community Statistics**\n\n"
+			"👥 Total Users:\n"
+			f"{data['total_users']:,}\n\n"
+			"👥 Total Referrals:\n"
+			f"{data['total_referrals']:,}\n\n"
+			"❤️ Hearts Distributed:\n"
+			f"{data['hearts_distributed']:,}\n\n"
+			"🎲 Bonus Claims:\n"
+			f"{data['bonus_claims']:,}\n\n"
+			"📅 Running Since:\n"
+			f"{start_date}"
+		)
+	
+	await message.reply(text)
+
+
+@bot.on_message(filters.private & filters.regex("^⚙️ Emperor Panel$"))
+async def nav_emperor_panel(client, message):
+	user = getattr(message, "from_user", None)
+	if not user:
+		return
+	if not await enforce_access(client, message):
+		return
+
+	user_id = int(user.id)
+	if not await is_emperor(user_id):
+		return
+
+	text = (
+		"⚙️ **Emperor Panel**\n\n"
+		"Welcome to the management panel.\n"
+		"Use the buttons below to manage bot configuration."
+	)
+	await message.reply(text, reply_markup=get_emperor_dashboard_keyboard())
+
+
 @bot.on_message(filters.private & filters.regex("^ℹ️ Help$"))
 async def nav_help(client, message):
 	user = getattr(message, "from_user", None)
@@ -103,8 +242,11 @@ async def nav_help(client, message):
 		"ℹ️ **Help & Information**\n\n"
 		"Welcome to Insta-Likez! Here you can earn Hearts by inviting friends and claiming your daily bonus.\n\n"
 		"Use the buttons on your keyboard to navigate.\n"
-		"- **Dashboard**: View your balance and withdraw.\n"
-		"- **Referrals**: Get your referral link.\n"
-		"- **Daily Bonus**: Claim free Hearts every 24 hours.\n"
+		"- **💰 Balance**: View your personal wallet details.\n"
+		"- **👥 Referrals**: Get your referral link.\n"
+		"- **🎲 Daily Bonus**: Claim free Hearts every 24 hours.\n"
+		"- **💸 Withdraw**: Access your withdrawal status.\n"
+		"- **📊 Stats**: View platform statistics.\n"
+		"- **📸 Proof**: Check out withdrawal proofs."
 	)
 	await message.reply(help_text)
