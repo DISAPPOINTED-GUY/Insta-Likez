@@ -50,8 +50,16 @@ async def verify_force_sub_callback(client, query) -> None:
 	await clear_force_sub_prompt(user_id)
 	await query.answer("Verification successful.")
 
-	from armada.plugins.start import _dashboard_text
-	from armada.utils.keyboards import get_dashboard_keyboard
+	try:
+		await query.message.delete()
+	except Exception:
+		pass
 
-	user_doc = await get_user(user_id)
-	await query.message.edit_text(_dashboard_text(user_doc), reply_markup=get_dashboard_keyboard())
+	from armada.utils.keyboards import get_persistent_keyboard
+	from armada.utils.auth import is_emperor
+
+	await client.send_message(
+		user_id,
+		"Welcome to Insta-Likez!\nUse the buttons below to navigate.",
+		reply_markup=get_persistent_keyboard(await is_emperor(user_id))
+	)

@@ -748,10 +748,12 @@ async def broadcast_target_reply(client, message):
 	user_id = int(user.id)
 
 	if not await is_emperor(user_id):
+		message.continue_propagation()
 		return
 
 	pending = await _get_broadcast_awaiting_target(user_id)
 	if not pending:
+		message.continue_propagation()
 		return  # Not in broadcast target flow — ignore
 
 	hide_forward = bool(pending.get("broadcast_hide_forward", False))
