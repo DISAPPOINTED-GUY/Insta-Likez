@@ -2,7 +2,8 @@ from datetime import datetime, timezone
 import time
 from typing import List, Optional
 
-from armada.__init__ import async_db
+import os
+from armada.__init__ import async_db, logger
 
 required_channels_collection = async_db["required_channels"]
 join_requests_collection = async_db["join_requests"]
@@ -59,6 +60,39 @@ async def get_all_channels() -> List[dict]:
     await ensure_indexes()
     cursor = channels_collection.find(_active_channels_query(), {"_id": 0}).sort("position", 1)
     return [_normalize_doc(doc) async for doc in cursor]
+
+
+async def get_force_sub_channels() -> List[dict]:
+    docs = await get_all_channels()
+    if docs:
+        logger.info(f"Loaded {len(docs)} channels from MongoDB")
+        for doc in docs:
+            doc["source"] = "mongodb"
+        return docs
+    
+    env_channels = os.getenv("FORCE_SUB_CHANNELS", "").strip()
+    if env_channels:
+        channel_ids = [cid.strip() for cid in env_channels.split(",") if cid.strip()]
+        if channel_ids:
+            env_docs = []
+            for i, cid in enumerate(channel_ids, start=1):
+                try:
+                    env_docs.append({
+                        "channel_id": int(cid),
+                        "title": f"ENV Force Sub {i}",
+                        "position": i,
+                        "active": True,
+                        "enabled": True,
+                        "source": "env"
+                    })
+                except ValueError:
+                    logger.warning(f"Invalid channel ID in FORCE_SUB_CHANNELS: {cid}")
+            if env_docs:
+                logger.info(f"Loaded {len(env_docs)} channels from ENV fallback")
+                return env_docs
+                
+    logger.warning("No force-sub channels configured.")
+    return []
 
 
 async def get_channels_count() -> int:

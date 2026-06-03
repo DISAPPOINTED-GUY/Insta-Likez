@@ -2,7 +2,7 @@ from armada.__init__ import bot, filters, InlineKeyboardMarkup, InlineKeyboardBu
 from armada.utils.auth import is_emperor
 from armada.utils.ui_builder import build_channel_keyboard
 from armada.utils.keyboards import get_emperor_dashboard_keyboard
-from armada.database.forcesub_channels import get_all_channels, remove_channel_by_id
+from armada.database.forcesub_channels import get_force_sub_channels, remove_channel_by_id
 
 
 async def store_emperor_state(user_id: int, state: str, chat_id: int | None = None, message_id: int | None = None):
@@ -34,13 +34,15 @@ async def emperor_force_sub_main(client, query):
 		return
 
 	await query.answer()
-	channels = await get_all_channels()
+	channels = await get_force_sub_channels()
 	
 	text = (
 		"🛡️ **Force Sub Manager**\n\n"
 		"Manage required channels for force subscription.\n"
 		f"Total channels: {len(channels)}"
 	)
+	if any(c.get("source") == "env" for c in channels):
+		text += "\n\n⚠ Using Environment Fallback Channels"
 
 	# Build keyboard with Add button
 	markup = build_channel_keyboard(channels, "emperor:fs_manage")
@@ -82,7 +84,7 @@ async def emperor_fs_manage_channel(client, query):
 	channel_id = int(query.matches[0].group(1))
 	await query.answer()
 	
-	channels = await get_all_channels()
+	channels = await get_force_sub_channels()
 	channel_info = next((c for c in channels if c.get("channel_id") == channel_id), None)
 	
 	if not channel_info:
@@ -121,12 +123,14 @@ async def emperor_fs_remove_channel(client, query):
 	await query.answer("✅ Channel removed.", show_alert=True)
 	
 	# Go back to main manager
-	channels = await get_all_channels()
+	channels = await get_force_sub_channels()
 	text = (
 		"🛡️ **Force Sub Manager**\n\n"
 		"Manage required channels for force subscription.\n"
 		f"Total channels: {len(channels)}"
 	)
+	if any(c.get("source") == "env" for c in channels):
+		text += "\n\n⚠ Using Environment Fallback Channels"
 	markup = build_channel_keyboard(channels, "emperor:fs_manage")
 	buttons = list(markup.inline_keyboard)
 	buttons.insert(-1, [InlineKeyboardButton("➕ Add Channel", callback_data="emperor:fs_add")])
@@ -171,12 +175,14 @@ async def emperor_fs_cancel_add(client, query):
 	await query.answer("Cancelled.")
 	
 	# Go back to main manager
-	channels = await get_all_channels()
+	channels = await get_force_sub_channels()
 	text = (
 		"🛡️ **Force Sub Manager**\n\n"
 		"Manage required channels for force subscription.\n"
 		f"Total channels: {len(channels)}"
 	)
+	if any(c.get("source") == "env" for c in channels):
+		text += "\n\n⚠ Using Environment Fallback Channels"
 	markup = build_channel_keyboard(channels, "emperor:fs_manage")
 	buttons = list(markup.inline_keyboard)
 	buttons.insert(-1, [InlineKeyboardButton("➕ Add Channel", callback_data="emperor:fs_add")])
@@ -231,12 +237,14 @@ async def emperor_fs_text_handler(client, message):
 	
 	if chat_id and message_id:
 		try:
-			channels = await get_all_channels()
+			channels = await get_force_sub_channels()
 			text = (
 				"🛡️ **Force Sub Manager**\n\n"
 				"Manage required channels for force subscription.\n"
 				f"Total channels: {len(channels)}"
 			)
+			if any(c.get("source") == "env" for c in channels):
+				text += "\n\n⚠ Using Environment Fallback Channels"
 			markup = build_channel_keyboard(channels, "emperor:fs_manage")
 			buttons = list(markup.inline_keyboard)
 			buttons.insert(-1, [InlineKeyboardButton("➕ Add Channel", callback_data="emperor:fs_add")])

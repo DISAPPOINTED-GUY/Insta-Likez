@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 from armada.__init__ import InlineKeyboardButton, InlineKeyboardMarkup, async_user_state_collection, bot, logger
 from armada.database.forcesub_channels import (
-	get_all_channels as _get_registry_channels,
+	get_force_sub_channels as _get_registry_channels,
 	get_pending_request_channel_ids,
 	remove_pending_requests,
 )
