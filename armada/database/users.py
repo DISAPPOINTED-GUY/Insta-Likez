@@ -205,6 +205,11 @@ async def reward_user_referral(user_id: int, hearts: int, eyes: int) -> None:
     },
     upsert=False,
   )
+  await active_users_collection.update_one(
+    {"user_id": int(user_id)},
+    {"$setOnInsert": {"user_id": int(user_id), "promoted_at": datetime.now(timezone.utc)}},
+    upsert=True,
+  )
 
 
 async def claim_user_welcome_bonus(user_id: int, hearts: int, eyes: int) -> bool:

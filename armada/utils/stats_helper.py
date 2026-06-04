@@ -34,15 +34,11 @@ async def get_global_stats() -> dict:
 	system_stats = await get_system_stats()
 	uptime_seconds = await _get_uptime_seconds(system_stats)
 	historical_users = _as_int(system_stats.get("historical_users", 0))
-	active_users = await _get_active_users_count(system_stats)
-	normal_users = await users_collection.count_documents(
-		{
-			"$or": [
-				{"account_status": "normal"},
-				{"account_status": {"$exists": False}},
-			],
-		}
-	)
+
+	# Dynamic counts:
+	total_users_count = await users_collection.count_documents({})
+	active_users = await active_users_collection.count_documents({})
+	normal_users = max(0, total_users_count - active_users)
 	deleted_users = _as_int(system_stats.get("deleted_users", 0))
 	unreachable_users = _as_int(system_stats.get("unreachable_users", 0))
 	successful_broadcasts = _as_int(system_stats.get("successful_broadcasts", 0))
@@ -69,6 +65,8 @@ async def get_global_stats() -> dict:
 	conversion_rate = round((total_referrals / active_users * 100.0), 2) if active_users > 0 else 0.0
 
 	return {
+		"total_users_count": int(total_users_count),
+		"total_users": int(total_users_count),
 		"historical_users": int(historical_users),
 		"normal_users": int(normal_users),
 		"active_users": int(active_users),
@@ -101,7 +99,7 @@ async def get_total_bot_stats() -> dict:
 	"""Public user stats payload."""
 	data = await get_global_stats()
 	return {
-		"total_users": data["active_users"],
+		"total_users": data["total_users_count"],
 		"total_referrals": data["total_referrals"],
 		"hearts_distributed": data["hearts_distributed"],
 		"eyes_distributed": data["eyes_distributed"],
