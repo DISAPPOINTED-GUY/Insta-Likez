@@ -1,0 +1,941 @@
+import random
+import string
+import logging
+from datetime import datetime, timedelta, timezone
+from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from pyrogram.enums import ParseMode
+
+from armada.__init__ import (
+    bot,
+    filters,
+    logger,
+    users_collection,
+    async_user_state_collection,
+    gift_logs_collection,
+    giveaway_keys_collection,
+    MAX_GIVEAWAY_HEARTS,
+    MAX_GIVEAWAY_EYES
+)
+from armada.database.users import get_user
+from armada.utils.auth import is_emperor
+from armada.utils.access_gate import enforce_access
+
+# Generate secure random key (ARMADA-XXXX-XXXX)
+def generate_giveaway_key() -> str:
+    chars = string.ascii_uppercase + string.digits
+    p1 = "".join(random.choices(chars, k=4))
+    p2 = "".join(random.choices(chars, k=4))
+    return f"ARMADA-{p1}-{p2}"
+
+# Loop to verify key uniqueness in database
+async def generate_unique_giveaway_key() -> str:
+    while True:
+        key = generate_giveaway_key()
+        exists = await giveaway_keys_collection.find_one({"key": key}, {"_id": 1})
+        if not exists:
+            return key
+
+# Database Setup: Unique index on key, index on timestamp
+@bot.on_start()
+async def _setup_gift_indexes(client):
+    try:
+        await giveaway_keys_collection.create_index("key", unique=True)
+        await gift_logs_collection.create_index("timestamp")
+        logger.info("Created indexes for giveaway_keys and gift_logs collections successfully.")
+    except Exception:
+        logger.exception("Failed to create indexes for gift system.")
+
+# ── Emperor Dashboard Entry ──────────────────────────────────────────────────
+@bot.on_callback_query(filters.regex(r"^emperor:gifts$"))
+async def emperor_gifts_menu(client, callback_query):
+    if not await enforce_access(client, callback_query):
+        return
+
+    user = getattr(callback_query, "from_user", None)
+    if not user or not await is_emperor(int(user.id)):
+        await callback_query.answer("🚫 Emperor access required.", show_alert=True)
+        return
+
+    text = (
+        "⌈ 🎁 ɢɪғᴛs ⌋\n\n"
+        "Select Distribution Method."
+    )
+
+    markup = InlineKeyboardMarkup([
+        [
+            InlineKeyboardButton("⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋", callback_data="gift:targeted:start"),
+            InlineKeyboardButton("⌈ 🎉 ɢɪᴠᴇᴀᴡᴀʏ ⌋", callback_data="gift:giveaway:start")
+        ],
+        [
+            InlineKeyboardButton("⌈ ❌ ᴄʟᴏsᴇ ⌋", callback_data="close")
+        ]
+    ])
+
+    await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML, reply_markup=markup)
+    await callback_query.answer()
+
+# ── Targeted Gifting: Start ──────────────────────────────────────────────────
+@bot.on_callback_query(filters.regex(r"^gift:targeted:start$"))
+async def gift_targeted_start(client, callback_query):
+    if not await enforce_access(client, callback_query):
+        return
+
+    user = getattr(callback_query, "from_user", None)
+    if not user or not await is_emperor(int(user.id)):
+        await callback_query.answer("🚫 Emperor access required.", show_alert=True)
+        return
+
+    user_id = int(user.id)
+    await async_user_state_collection.update_one(
+        {"user_id": user_id},
+        {
+            "$set": {
+                "user_id": user_id,
+                "mode": "gifts_targeted_userid",
+                "updated_at": datetime.now(timezone.utc)
+            }
+        },
+        upsert=True
+    )
+
+    text = (
+        "⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋\n\n"
+        "Enter User ID."
+    )
+    await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
+    await callback_query.answer()
+
+# ── Giveaway: Start ──────────────────────────────────────────────────────────
+@bot.on_callback_query(filters.regex(r"^gift:giveaway:start$"))
+async def gift_giveaway_start(client, callback_query):
+    if not await enforce_access(client, callback_query):
+        return
+
+    user = getattr(callback_query, "from_user", None)
+    if not user or not await is_emperor(int(user.id)):
+        await callback_query.answer("🚫 Emperor access required.", show_alert=True)
+        return
+
+    user_id = int(user.id)
+    await async_user_state_collection.update_one(
+        {"user_id": user_id},
+        {
+            "$set": {
+                "user_id": user_id,
+                "mode": "gifts_giveaway_asset_selection",
+                "updated_at": datetime.now(timezone.utc)
+            }
+        },
+        upsert=True
+    )
+
+    text = (
+        "⌈ 🎉 ɢɪᴠᴇᴀᴡᴀʏ ⌋\n\n"
+        "Select Asset."
+    )
+
+    markup = InlineKeyboardMarkup([
+        [
+            InlineKeyboardButton("⌈ ❤️ ʜᴇᴀʀᴛs ⌋", callback_data="gift:giveaway:asset:likes"),
+            InlineKeyboardButton("⌈ 👀 ᴇʏᴇs ⌋", callback_data="gift:giveaway:asset:views")
+        ],
+        [
+            InlineKeyboardButton("⌈ ❤️ + 👀 ʙᴏᴛʜ ⌋", callback_data="gift:giveaway:asset:both")
+        ],
+        [
+            InlineKeyboardButton("⌈ ❌ ᴄᴀɴᴄᴇʟ ⌋", callback_data="gift:giveaway:cancel")
+        ]
+    ])
+
+    await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML, reply_markup=markup)
+    await callback_query.answer()
+
+# ── Intercept Emperor Gift Wizard Messages ───────────────────────────────────
+@bot.on_message(filters.private & filters.text & ~filters.regex(r"^/"), group=-3)
+async def emperor_gift_wizard_handler(client, message):
+    user = getattr(message, "from_user", None)
+    if not user or not await is_emperor(int(user.id)):
+        message.continue_propagation()
+        return
+    user_id = int(user.id)
+
+    state_doc = await async_user_state_collection.find_one({"user_id": user_id})
+    if not state_doc:
+        message.continue_propagation()
+        return
+
+    mode = state_doc.get("mode", "")
+    if not mode.startswith("gifts_"):
+        message.continue_propagation()
+        return
+
+    # Inactivity check (30 minutes)
+    updated_at = state_doc.get("updated_at")
+    if updated_at:
+        if updated_at.tzinfo is None:
+            updated_at = updated_at.replace(tzinfo=timezone.utc)
+        if (datetime.now(timezone.utc) - updated_at).total_seconds() > 1800:
+            await async_user_state_collection.delete_one({"user_id": user_id})
+            await message.reply("⏳ <b>Session expired due to inactivity.</b>", parse_mode=ParseMode.HTML)
+            return
+
+    if mode == "gifts_targeted_userid":
+        await handle_targeted_recipient(client, message, state_doc)
+    elif mode == "gifts_targeted_amount":
+        await handle_targeted_amount(client, message, state_doc)
+    elif mode == "gifts_targeted_hearts_amount":
+        await handle_targeted_hearts_amount(client, message, state_doc)
+    elif mode == "gifts_targeted_eyes_amount":
+        await handle_targeted_eyes_amount(client, message, state_doc)
+    elif mode == "gifts_giveaway_amount":
+        await handle_giveaway_amount(client, message, state_doc)
+    elif mode == "gifts_giveaway_hearts_amount":
+        await handle_giveaway_hearts_amount(client, message, state_doc)
+    elif mode == "gifts_giveaway_eyes_amount":
+        await handle_giveaway_eyes_amount(client, message, state_doc)
+
+# ── Targeted Distribution: Recipient ID ──────────────────────────────────────
+async def handle_targeted_recipient(client, message, state_doc):
+    user_id = state_doc["user_id"]
+    raw_id = message.text.strip()
+
+    if not raw_id.isdigit():
+        await message.reply("⚠️ Recipient User ID must be numeric.")
+        return
+
+    recipient_id = int(raw_id)
+    recipient_doc = await get_user(recipient_id)
+    if not recipient_doc:
+        await message.reply("⚠️ Recipient not found in database. Please enter a valid registered User ID.")
+        return
+
+    await async_user_state_collection.update_one(
+        {"user_id": user_id},
+        {
+            "$set": {
+                "gift_recipient": recipient_id,
+                "mode": "gifts_targeted_asset_selection",
+                "updated_at": datetime.now(timezone.utc)
+            }
+        }
+    )
+
+    text = (
+        "⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋\n\n"
+        f"Recipient: <code>{recipient_id}</code>\n\n"
+        "Select Asset."
+    )
+
+    markup = InlineKeyboardMarkup([
+        [
+            InlineKeyboardButton("⌈ ❤️ ʜᴇᴀʀᴛs ⌋", callback_data="gift:targeted:asset:likes"),
+            InlineKeyboardButton("⌈ 👀 ᴇʏᴇs ⌋", callback_data="gift:targeted:asset:views")
+        ],
+        [
+            InlineKeyboardButton("⌈ ❤️ + 👀 ʙᴏᴛʜ ⌋", callback_data="gift:targeted:asset:both")
+        ],
+        [
+            InlineKeyboardButton("⌈ ❌ ᴄᴀɴᴄᴇʟ ⌋", callback_data="gift:targeted:cancel")
+        ]
+    ])
+
+    await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=markup)
+
+# ── Targeted Gifting Asset Selection Callbacks ────────────────────────────────
+@bot.on_callback_query(filters.regex(r"^gift:targeted:asset:(likes|views|both)$"))
+async def gift_targeted_asset_callback(client, callback_query):
+    if not await enforce_access(client, callback_query):
+        return
+
+    user = getattr(callback_query, "from_user", None)
+    if not user or not await is_emperor(int(user.id)):
+        await callback_query.answer("🚫 Emperor access required.", show_alert=True)
+        return
+
+    user_id = int(user.id)
+    state_doc = await async_user_state_collection.find_one({"user_id": user_id})
+    if not state_doc or state_doc.get("mode") != "gifts_targeted_asset_selection":
+        await callback_query.answer("⚠️ Session expired.", show_alert=True)
+        return
+
+    asset = callback_query.data.split(":")[-1]
+
+    if asset == "both":
+        await async_user_state_collection.update_one(
+            {"user_id": user_id},
+            {
+                "$set": {
+                    "gift_asset": "both",
+                    "mode": "gifts_targeted_hearts_amount",
+                    "updated_at": datetime.now(timezone.utc)
+                }
+            }
+        )
+        text = (
+            "⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋\n\n"
+            "Enter Hearts amount."
+        )
+    else:
+        await async_user_state_collection.update_one(
+            {"user_id": user_id},
+            {
+                "$set": {
+                    "gift_asset": asset,
+                    "mode": "gifts_targeted_amount",
+                    "updated_at": datetime.now(timezone.utc)
+                }
+            }
+        )
+        label = "Hearts" if asset == "likes" else "Eyes"
+        text = (
+            "⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋\n\n"
+            f"Enter {label} amount."
+        )
+
+    await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
+    await callback_query.answer()
+
+# ── Targeted Gifting: Single Asset Amount ────────────────────────────────────
+async def handle_targeted_amount(client, message, state_doc):
+    user_id = state_doc["user_id"]
+    asset = state_doc["gift_asset"]
+    recipient = state_doc["gift_recipient"]
+    raw_amount = message.text.strip()
+
+    if not raw_amount.isdigit():
+        await message.reply("⚠️ Amount must be a positive whole number.")
+        return
+
+    amount = int(raw_amount)
+    if amount <= 0:
+        await message.reply("⚠️ Amount must be greater than zero.")
+        return
+
+    cap = MAX_GIVEAWAY_HEARTS if asset == "likes" else MAX_GIVEAWAY_EYES
+    if amount > cap:
+        await message.reply(f"⚠️ Quantity exceeds maximum configured cap of {cap:,}.")
+        return
+
+    await async_user_state_collection.update_one(
+        {"user_id": user_id},
+        {
+            "$set": {
+                "gift_hearts_amount": amount if asset == "likes" else 0,
+                "gift_eyes_amount": amount if asset == "views" else 0,
+                "mode": "confirming_targeted_gift",
+                "updated_at": datetime.now(timezone.utc)
+            }
+        }
+    )
+
+    type_label = "❤️ Hearts" if asset == "likes" else "👀 Eyes"
+    await show_targeted_confirmation(message, recipient, type_label, f"{amount:,}")
+
+# ── Targeted Gifting: Hearts Amount (Both) ───────────────────────────────────
+async def handle_targeted_hearts_amount(client, message, state_doc):
+    user_id = state_doc["user_id"]
+    raw_amount = message.text.strip()
+
+    if not raw_amount.isdigit():
+        await message.reply("⚠️ Hearts amount must be a positive whole number.")
+        return
+
+    amount = int(raw_amount)
+    if amount <= 0:
+        await message.reply("⚠️ Amount must be greater than zero.")
+        return
+
+    if amount > MAX_GIVEAWAY_HEARTS:
+        await message.reply(f"⚠️ Hearts exceeds maximum configured cap of {MAX_GIVEAWAY_HEARTS:,}.")
+        return
+
+    await async_user_state_collection.update_one(
+        {"user_id": user_id},
+        {
+            "$set": {
+                "gift_hearts_amount": amount,
+                "mode": "gifts_targeted_eyes_amount",
+                "updated_at": datetime.now(timezone.utc)
+            }
+        }
+    )
+
+    text = (
+        "⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋\n\n"
+        "Enter Eyes amount."
+    )
+    await message.reply(text, parse_mode=ParseMode.HTML)
+
+# ── Targeted Gifting: Eyes Amount (Both) ─────────────────────────────────────
+async def handle_targeted_eyes_amount(client, message, state_doc):
+    user_id = state_doc["user_id"]
+    recipient = state_doc["gift_recipient"]
+    raw_amount = message.text.strip()
+
+    if not raw_amount.isdigit():
+        await message.reply("⚠️ Eyes amount must be a positive whole number.")
+        return
+
+    amount = int(raw_amount)
+    if amount <= 0:
+        await message.reply("⚠️ Amount must be greater than zero.")
+        return
+
+    if amount > MAX_GIVEAWAY_EYES:
+        await message.reply(f"⚠️ Eyes exceeds maximum configured cap of {MAX_GIVEAWAY_EYES:,}.")
+        return
+
+    await async_user_state_collection.update_one(
+        {"user_id": user_id},
+        {
+            "$set": {
+                "gift_eyes_amount": amount,
+                "mode": "confirming_targeted_gift",
+                "updated_at": datetime.now(timezone.utc)
+            }
+        }
+    )
+
+    hearts_qty = state_doc["gift_hearts_amount"]
+    await show_targeted_confirmation(message, recipient, "❤️ Hearts + 👀 Eyes", f"Hearts: {hearts_qty:,}\nEyes: {amount:,}")
+
+async def show_targeted_confirmation(message, recipient, type_label, amt_label):
+    text = (
+        "⌈ 🎁 ᴄᴏɴғɪʀᴍ ⌋\n\n"
+        "Recipient\n"
+        f"<code>{recipient}</code>\n\n"
+        "━━━━━━━━━━━━━━\n\n"
+        "Asset\n"
+        f"{type_label}\n\n"
+        "━━━━━━━━━━━━━━\n\n"
+        "Amount\n"
+        f"{amt_label}"
+    )
+
+    markup = InlineKeyboardMarkup([
+        [
+            InlineKeyboardButton("⌈ ✅ ᴄᴏɴғɪʀᴍ ⌋", callback_data="gift:targeted:confirm"),
+            InlineKeyboardButton("⌈ ❌ ᴄᴀɴᴄᴇʟ ⌋", callback_data="gift:targeted:cancel")
+        ]
+    ])
+
+    await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=markup)
+
+# ── Targeted Distribution: Confirm / Cancel Callbacks ────────────────────────
+@bot.on_callback_query(filters.regex(r"^gift:targeted:(confirm|cancel)$"))
+async def gift_targeted_confirm_cancel(client, callback_query):
+    if not await enforce_access(client, callback_query):
+        return
+
+    user = getattr(callback_query, "from_user", None)
+    if not user or not await is_emperor(int(user.id)):
+        await callback_query.answer("🚫 Emperor access required.", show_alert=True)
+        return
+
+    user_id = int(user.id)
+    state_doc = await async_user_state_collection.find_one({"user_id": user_id})
+    if not state_doc or state_doc.get("mode") != "confirming_targeted_gift":
+        await callback_query.answer("⚠️ Session expired.", show_alert=True)
+        return
+
+    action = callback_query.data.split(":")[-1]
+
+    if action == "cancel":
+        await async_user_state_collection.delete_one({"user_id": user_id})
+        try:
+            await callback_query.message.delete()
+        except Exception:
+            pass
+        await callback_query.answer("Distribution cancelled.")
+        return
+
+    # Confirm Targeted Gift
+    recipient_id = state_doc["gift_recipient"]
+    asset = state_doc["gift_asset"]
+    hearts_amount = state_doc.get("gift_hearts_amount", 0)
+    eyes_amount = state_doc.get("gift_eyes_amount", 0)
+
+    # Recheck recipient exists
+    recipient_doc = await get_user(recipient_id)
+    if not recipient_doc:
+        await callback_query.answer("⚠️ Recipient no longer exists in DB.", show_alert=True)
+        await async_user_state_collection.delete_one({"user_id": user_id})
+        return
+
+    # Increment balance atomically
+    inc_query = {}
+    if hearts_amount > 0:
+        inc_query["hearts"] = hearts_amount
+        inc_query["likes"] = hearts_amount
+        inc_query["balance"] = hearts_amount
+    if eyes_amount > 0:
+        inc_query["eyes"] = eyes_amount
+
+    await users_collection.update_one(
+        {"$or": [{"user_id": recipient_id}, {"_id": recipient_id}]},
+        {"$inc": inc_query}
+    )
+
+    # Create audit record
+    now = datetime.now(timezone.utc)
+    log_doc = {
+        "type": "targeted_gift",
+        "actor": user_id,
+        "recipient": recipient_id,
+        "asset": asset,
+        "hearts": hearts_amount,
+        "eyes": eyes_amount,
+        "timestamp": now
+    }
+    await gift_logs_collection.insert_one(log_doc)
+
+    # Notify recipient
+    notify_parts = []
+    if hearts_amount > 0:
+        notify_parts.append(f"❤️ +{hearts_amount:,}")
+    if eyes_amount > 0:
+        notify_parts.append(f"👀 +{eyes_amount:,}")
+
+    notify_text = (
+        "⌈ 🎁 ʀᴇᴄᴇɪᴠᴇᴅ ⌋\n\n"
+        "A reward has been added to your account.\n\n"
+        "━━━━━━━━━━━━━━\n\n"
+        + "\n".join(notify_parts)
+    )
+
+    try:
+        await client.send_message(recipient_id, notify_text, parse_mode=ParseMode.HTML)
+    except Exception:
+        logger.warning("Could not notify targeted recipient user_id=%d", recipient_id)
+
+    # Clear state and edit message
+    await async_user_state_collection.delete_one({"user_id": user_id})
+
+    text = (
+        "⌈ ✅ ɢɪғᴛ ᴅɪsᴛʀɪʙᴜᴛᴇᴅ ⌋\n\n"
+        f"Successfully sent rewards to recipient <code>{recipient_id}</code>."
+    )
+    await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
+    await callback_query.answer("Gift distributed successfully!")
+
+# ── Giveaway: Asset Selection Callbacks ──────────────────────────────────────
+@bot.on_callback_query(filters.regex(r"^gift:giveaway:asset:(likes|views|both)$"))
+async def gift_giveaway_asset_callback(client, callback_query):
+    if not await enforce_access(client, callback_query):
+        return
+
+    user = getattr(callback_query, "from_user", None)
+    if not user or not await is_emperor(int(user.id)):
+        await callback_query.answer("🚫 Emperor access required.", show_alert=True)
+        return
+
+    user_id = int(user.id)
+    state_doc = await async_user_state_collection.find_one({"user_id": user_id})
+    if not state_doc or state_doc.get("mode") != "gifts_giveaway_asset_selection":
+        await callback_query.answer("⚠️ Session expired.", show_alert=True)
+        return
+
+    asset = callback_query.data.split(":")[-1]
+
+    if asset == "both":
+        await async_user_state_collection.update_one(
+            {"user_id": user_id},
+            {
+                "$set": {
+                    "gift_asset": "both",
+                    "mode": "gifts_giveaway_hearts_amount",
+                    "updated_at": datetime.now(timezone.utc)
+                }
+            }
+        )
+        text = (
+            "⌈ 🎉 ɢɪᴠᴇᴀᴡᴀʏ ⌋\n\n"
+            "Enter Hearts amount."
+        )
+    else:
+        await async_user_state_collection.update_one(
+            {"user_id": user_id},
+            {
+                "$set": {
+                    "gift_asset": asset,
+                    "mode": "gifts_giveaway_amount",
+                    "updated_at": datetime.now(timezone.utc)
+                }
+            }
+        )
+        label = "Hearts" if asset == "likes" else "Eyes"
+        text = (
+            "⌈ 🎉 ɢɪᴠᴇᴀᴡᴀʏ ⌋\n\n"
+            f"Enter {label} amount."
+        )
+
+    await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
+    await callback_query.answer()
+
+# ── Giveaway: Single Asset Amount ────────────────────────────────────────────
+async def handle_giveaway_amount(client, message, state_doc):
+    user_id = state_doc["user_id"]
+    asset = state_doc["gift_asset"]
+    raw_amount = message.text.strip()
+
+    if not raw_amount.isdigit():
+        await message.reply("⚠️ Amount must be a positive whole number.")
+        return
+
+    amount = int(raw_amount)
+    if amount <= 0:
+        await message.reply("⚠️ Amount must be greater than zero.")
+        return
+
+    cap = MAX_GIVEAWAY_HEARTS if asset == "likes" else MAX_GIVEAWAY_EYES
+    if amount > cap:
+        await message.reply(f"⚠️ Quantity exceeds maximum configured cap of {cap:,}.")
+        return
+
+    await async_user_state_collection.update_one(
+        {"user_id": user_id},
+        {
+            "$set": {
+                "gift_hearts_amount": amount if asset == "likes" else 0,
+                "gift_eyes_amount": amount if asset == "views" else 0,
+                "mode": "confirming_giveaway",
+                "updated_at": datetime.now(timezone.utc)
+            }
+        }
+    )
+
+    type_label = "❤️ Hearts" if asset == "likes" else "👀 Eyes"
+    await show_giveaway_confirmation(message, type_label, f"{amount:,}")
+
+# ── Giveaway: Hearts Amount (Both) ───────────────────────────────────────────
+async def handle_giveaway_hearts_amount(client, message, state_doc):
+    user_id = state_doc["user_id"]
+    raw_amount = message.text.strip()
+
+    if not raw_amount.isdigit():
+        await message.reply("⚠️ Hearts amount must be a positive whole number.")
+        return
+
+    amount = int(raw_amount)
+    if amount <= 0:
+        await message.reply("⚠️ Amount must be greater than zero.")
+        return
+
+    if amount > MAX_GIVEAWAY_HEARTS:
+        await message.reply(f"⚠️ Hearts exceeds maximum configured cap of {MAX_GIVEAWAY_HEARTS:,}.")
+        return
+
+    await async_user_state_collection.update_one(
+        {"user_id": user_id},
+        {
+            "$set": {
+                "gift_hearts_amount": amount,
+                "mode": "gifts_giveaway_eyes_amount",
+                "updated_at": datetime.now(timezone.utc)
+            }
+        }
+    )
+
+    text = (
+        "⌈ 🎉 ɢɪᴠᴇᴀᴡᴀʏ ⌋\n\n"
+        "Enter Eyes amount."
+    )
+    await message.reply(text, parse_mode=ParseMode.HTML)
+
+# ── Giveaway: Eyes Amount (Both) ─────────────────────────────────────────────
+async def handle_giveaway_eyes_amount(client, message, state_doc):
+    user_id = state_doc["user_id"]
+    raw_amount = message.text.strip()
+
+    if not raw_amount.isdigit():
+        await message.reply("⚠️ Eyes amount must be a positive whole number.")
+        return
+
+    amount = int(raw_amount)
+    if amount <= 0:
+        await message.reply("⚠️ Amount must be greater than zero.")
+        return
+
+    if amount > MAX_GIVEAWAY_EYES:
+        await message.reply(f"⚠️ Eyes exceeds maximum configured cap of {MAX_GIVEAWAY_EYES:,}.")
+        return
+
+    await async_user_state_collection.update_one(
+        {"user_id": user_id},
+        {
+            "$set": {
+                "gift_eyes_amount": amount,
+                "mode": "confirming_giveaway",
+                "updated_at": datetime.now(timezone.utc)
+            }
+        }
+    )
+
+    hearts_qty = state_doc["gift_hearts_amount"]
+    await show_giveaway_confirmation(message, "❤️ Hearts + 👀 Eyes", f"Hearts: {hearts_qty:,}\nEyes: {amount:,}")
+
+async def show_giveaway_confirmation(message, type_label, amt_label):
+    text = (
+        "⌈ 🎁 ᴄᴏɴғɪʀᴍ ⌋\n\n"
+        "Type\n"
+        "Giveaway\n\n"
+        "━━━━━━━━━━━━━━\n\n"
+        "Asset\n"
+        f"{type_label}\n\n"
+        "━━━━━━━━━━━━━━\n\n"
+        "Amount\n"
+        f"{amt_label}"
+    )
+
+    markup = InlineKeyboardMarkup([
+        [
+            InlineKeyboardButton("⌈ ✅ ᴄᴏɴғɪʀᴍ ⌋", callback_data="gift:giveaway:confirm"),
+            InlineKeyboardButton("⌈ ❌ ᴄᴀɴᴄᴇʟ ⌋", callback_data="gift:giveaway:cancel")
+        ]
+    ])
+
+    await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=markup)
+
+# ── Giveaway: Confirm / Cancel Callbacks ──────────────────────────────────────
+@bot.on_callback_query(filters.regex(r"^gift:giveaway:(confirm|cancel)$"))
+async def gift_giveaway_confirm_cancel(client, callback_query):
+    if not await enforce_access(client, callback_query):
+        return
+
+    user = getattr(callback_query, "from_user", None)
+    if not user or not await is_emperor(int(user.id)):
+        await callback_query.answer("🚫 Emperor access required.", show_alert=True)
+        return
+
+    user_id = int(user.id)
+    state_doc = await async_user_state_collection.find_one({"user_id": user_id})
+    if not state_doc or state_doc.get("mode") != "confirming_giveaway":
+        await callback_query.answer("⚠️ Session expired.", show_alert=True)
+        return
+
+    action = callback_query.data.split(":")[-1]
+
+    if action == "cancel":
+        await async_user_state_collection.delete_one({"user_id": user_id})
+        try:
+            await callback_query.message.delete()
+        except Exception:
+            pass
+        await callback_query.answer("Giveaway cancelled.")
+        return
+
+    # Confirm Giveaway -> Key Generation (Collision Checked Loop)
+    hearts_qty = state_doc["gift_hearts_amount"]
+    eyes_qty = state_doc["gift_eyes_amount"]
+
+    unique_key = await generate_unique_giveaway_key()
+    now = datetime.now(timezone.utc)
+    expires_at = now + timedelta(days=7)
+
+    # Store key document
+    key_doc = {
+        "key": unique_key,
+        "hearts": hearts_qty,
+        "eyes": eyes_qty,
+        "redeemed": False,
+        "created_by": user_id,
+        "created_at": now,
+        "expires_at": expires_at,
+        "redeemed_by": None,
+        "redeemed_at": None,
+        "redeem_ip": None
+    }
+    await giveaway_keys_collection.insert_one(key_doc)
+
+    # Log creation
+    log_doc = {
+        "type": "giveaway_creation",
+        "actor": user_id,
+        "key": unique_key,
+        "hearts": hearts_qty,
+        "eyes": eyes_qty,
+        "timestamp": now
+    }
+    await gift_logs_collection.insert_one(log_doc)
+
+    # Clear state
+    await async_user_state_collection.delete_one({"user_id": user_id})
+
+    text = (
+        "⌈ 🎉 ɢɪᴠᴇᴀᴡᴀʏ ⌋\n\n"
+        "Distribution Key Created.\n\n"
+        "━━━━━━━━━━━━━━\n\n"
+        f"❤️ Hearts: {hearts_qty:,}\n"
+        f"👀 Eyes: {eyes_qty:,}\n\n"
+        "━━━━━━━━━━━━━━\n\n"
+        "Key\n"
+        f"<code>{unique_key}</code>"
+    )
+
+    await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
+    await callback_query.answer("Giveaway key created successfully!")
+
+# ── General Cancel Callback ──────────────────────────────────────────────────
+@bot.on_callback_query(filters.regex(r"^gift:(targeted|giveaway):cancel$"))
+async def gift_general_cancel(client, callback_query):
+    if not await enforce_access(client, callback_query):
+        return
+
+    user = getattr(callback_query, "from_user", None)
+    if not user:
+        await callback_query.answer()
+        return
+
+    await async_user_state_collection.delete_one({"user_id": int(user.id)})
+    try:
+        await callback_query.message.delete()
+    except Exception:
+        pass
+    await callback_query.answer("Cancelled.")
+
+# ── User Interface: Redeem Button ────────────────────────────────────────────
+@bot.on_message(filters.private & filters.regex(r"^⌈ 🎁 ʀᴇᴅᴇᴇᴍ ⌋$"))
+async def user_redeem_entry(client, message):
+    if not await enforce_access(client, message):
+        return
+
+    user = getattr(message, "from_user", None)
+    if not user:
+        return
+    user_id = int(user.id)
+
+    # Set redeem mode
+    await async_user_state_collection.update_one(
+        {"user_id": user_id},
+        {
+            "$set": {
+                "user_id": user_id,
+                "mode": "awaiting_redeem_key",
+                "updated_at": datetime.now(timezone.utc)
+            }
+        },
+        upsert=True
+    )
+
+    text = (
+        "⌈ 🎁 ʀᴇᴅᴇᴇᴍ ⌋\n\n"
+        "Enter a distribution key."
+    )
+    await message.reply(text, parse_mode=ParseMode.HTML)
+
+# ── Intercept User Redeem Key ────────────────────────────────────────────────
+@bot.on_message(filters.private & filters.text & ~filters.regex(r"^/"), group=-4)
+async def user_redeem_key_interceptor(client, message):
+    user = getattr(message, "from_user", None)
+    if not user:
+        message.continue_propagation()
+        return
+    user_id = int(user.id)
+
+    state_doc = await async_user_state_collection.find_one({"user_id": user_id})
+    if not state_doc or state_doc.get("mode") != "awaiting_redeem_key":
+        message.continue_propagation()
+        return
+
+    # Inactivity check (30 minutes)
+    updated_at = state_doc.get("updated_at")
+    if updated_at:
+        if updated_at.tzinfo is None:
+            updated_at = updated_at.replace(tzinfo=timezone.utc)
+        if (datetime.now(timezone.utc) - updated_at).total_seconds() > 1800:
+            await async_user_state_collection.delete_one({"user_id": user_id})
+            await message.reply("⏳ <b>Redeem session expired.</b>", parse_mode=ParseMode.HTML)
+            return
+
+    key_input = message.text.strip().upper()
+
+    # Look up key
+    key_doc = await giveaway_keys_collection.find_one({"key": key_input})
+    if not key_doc:
+        await message.reply("⚠️ Invalid distribution key.")
+        return
+
+    # Expiration check
+    expires_at = key_doc.get("expires_at")
+    if expires_at:
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=timezone.utc)
+        if datetime.now(timezone.utc) > expires_at:
+            await message.reply("⚠️ This distribution key has expired.")
+            await async_user_state_collection.delete_one({"user_id": user_id})
+            return
+
+    # Redemption check
+    if key_doc.get("redeemed", False):
+        await message.reply("⚠️ This distribution key has already been redeemed.")
+        await async_user_state_collection.delete_one({"user_id": user_id})
+        return
+
+    # Atomically update key status to prevent race conditions / double spends
+    result = await giveaway_keys_collection.update_one(
+        {
+            "key": key_input,
+            "redeemed": False,
+            "expires_at": {"$gt": datetime.now(timezone.utc)}
+        },
+        {
+            "$set": {
+                "redeemed": True,
+                "redeemed_by": user_id,
+                "redeemed_at": datetime.now(timezone.utc),
+                "redeem_ip": None
+            }
+        }
+    )
+
+    if getattr(result, "modified_count", 0) == 0:
+        await message.reply("⚠️ This distribution key has already been redeemed or expired.")
+        await async_user_state_collection.delete_one({"user_id": user_id})
+        return
+
+    # Credit user balances atomically (with legacy support)
+    hearts_reward = int(key_doc.get("hearts", 0) or 0)
+    eyes_reward = int(key_doc.get("eyes", 0) or 0)
+
+    inc_query = {}
+    if hearts_reward > 0:
+        inc_query["hearts"] = hearts_reward
+        inc_query["likes"] = hearts_reward
+        inc_query["balance"] = hearts_reward
+    if eyes_reward > 0:
+        inc_query["eyes"] = eyes_reward
+
+    await users_collection.update_one(
+        {"$or": [{"user_id": user_id}, {"_id": user_id}]},
+        {"$inc": inc_query}
+    )
+
+    # Log redemption audit record
+    now = datetime.now(timezone.utc)
+    log_doc = {
+        "type": "giveaway_redemption",
+        "actor": user_id,
+        "key": key_input,
+        "hearts": hearts_reward,
+        "eyes": eyes_reward,
+        "timestamp": now
+    }
+    await gift_logs_collection.insert_one(log_doc)
+
+    # Clear state
+    await async_user_state_collection.delete_one({"user_id": user_id})
+
+    # Render results
+    notify_parts = []
+    if hearts_reward > 0:
+        notify_parts.append(f"❤️ +{hearts_reward:,}")
+    if eyes_reward > 0:
+        notify_parts.append(f"👀 +{eyes_reward:,}")
+
+    text = (
+        "⌈ 🎁 ʀᴇᴅᴇᴇᴍᴇᴅ ⌋\n\n"
+        "Rewards Added\n\n"
+        "━━━━━━━━━━━━━━\n\n"
+        + "\n".join(notify_parts)
+    )
+    await message.reply(text, parse_mode=ParseMode.HTML)

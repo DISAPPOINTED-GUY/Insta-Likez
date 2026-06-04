@@ -62,6 +62,9 @@ try:
     VIEWS_SERVICE_ID=os.getenv("VIEWS_SERVICE_ID")
     PROOFS_CHANNEL_ID=os.getenv("PROOFS_CHANNEL_ID")
 
+    MAX_GIVEAWAY_HEARTS = int(os.getenv("MAX_GIVEAWAY_HEARTS", 100000))
+    MAX_GIVEAWAY_EYES = int(os.getenv("MAX_GIVEAWAY_EYES", 1000000))
+
     WITHDRAWALS_ENABLED = True
     if not LIKES_SERVICE_ID or not VIEWS_SERVICE_ID:
         logger.warning("Withdrawal service IDs (LIKES_SERVICE_ID or VIEWS_SERVICE_ID) are missing. Withdrawals will be disabled.")
@@ -79,6 +82,8 @@ try:
         users_collection = async_db['users']
         active_users_collection = async_db['active_users']
         orders_collection = async_db['orders']
+        gift_logs_collection = async_db['gift_logs']
+        giveaway_keys_collection = async_db['giveaway_keys']
 
         broadcast_state_collection = async_db['broadcast_state']
         # Compatibility aliases expected by various modules

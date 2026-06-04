@@ -7,7 +7,7 @@ def get_persistent_keyboard(is_emperor: bool = False) -> ReplyKeyboardMarkup:
 		[KeyboardButton("⌈ 💰 ʙᴀʟᴀɴᴄᴇ ⌋"), KeyboardButton("⌈ 👥 ʀᴇғᴇʀʀᴀʟs ⌋")],
 		[KeyboardButton("⌈ 🎲 ᴅᴀɪʟʏ ʙᴏɴᴜs ⌋"), KeyboardButton("⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋")],
 		[KeyboardButton("⌈ 📊 sᴛᴀᴛs ⌋"), KeyboardButton("⌈ 📸 ᴘʀᴏᴏғ ⌋")],
-		[KeyboardButton("⌈ ℹ️ ʜᴇʟᴘ ⌋")],
+		[KeyboardButton("⌈ 🎁 ʀᴇᴅᴇᴇᴍ ⌋"), KeyboardButton("⌈ ℹ️ ʜᴇʟᴘ ⌋")],
 	]
 	if is_emperor:
 		buttons.append([KeyboardButton("⌈ ⚙️ ᴇᴍᴘᴇʀᴏʀ ᴘᴀɴᴇʟ ⌋")])
@@ -34,6 +34,7 @@ def get_emperor_dashboard_keyboard() -> InlineKeyboardMarkup:
 		[
 			[InlineKeyboardButton("🛡️ Force Sub Manager", callback_data="emperor:force_sub_main")],
 			[InlineKeyboardButton("📢 Broadcast", callback_data="emperor:broadcast")],
+			[InlineKeyboardButton("⌈ 🎁 ɢɪғᴛs ⌋", callback_data="emperor:gifts")],
 			[InlineKeyboardButton("📈 Analytics", callback_data="emperor:analytics")],
 			[InlineKeyboardButton("🧾 Ledger", callback_data="emperor:ledger")],
 			[InlineKeyboardButton("⚙️ Settings", callback_data="emperor:settings")],
