@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-from typing import Any, Final
+from typing import Any, Final, cast
 
 from pymongo import ReturnDocument
 
@@ -150,11 +150,11 @@ async def send_bonus_jackpot_reaction(client: Any, chat_id: int, message_id: int
 	try:
 		if hasattr(client, "set_message_reaction"):
 			try:
-				await client.set_message_reaction(chat_id=chat_id, message_id=message_id, emoji="🎉", is_big=True)
+				await cast(Any, client.set_message_reaction(chat_id=chat_id, message_id=message_id, emoji="🎉", is_big=True))
 				return
 			except TypeError:
 				pass
 
-		await client.send_reaction(chat_id=chat_id, message_id=message_id, emoji="🎉", big=True)
+		await cast(Any, client.send_reaction(chat_id=chat_id, message_id=message_id, emoji="🎉", big=True))
 	except Exception:
 		return
