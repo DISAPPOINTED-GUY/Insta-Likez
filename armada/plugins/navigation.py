@@ -247,11 +247,13 @@ async def nav_help(client, message):
 
 	help_text = (
 		"⌈ ℹ️ ʜᴇʟᴘ ⌋\n\n"
-		"<b>🎲 Daily Bonus</b>\n"
-		"Claim rewards every 24 hours.\n\n"
-		"<b>👥 Referrals</b>\n"
-		"Invite friends and earn rewards.\n\n"
-		"<b>💸 Withdraw</b>\n"
-		"Reach the required thresholds to withdraw."
+		"Welcome to Insta-Likez! Here you can earn Hearts and Eyes by inviting friends and claiming your daily bonus.\n\n"
+		"Use the buttons on your keyboard to navigate.\n"
+		"- <b>💰 Balance:</b> View your personal wallet details.\n"
+		"- <b>👥 Referrals:</b> Get your referral link.\n"
+		"- <b>🎲 Daily Bonus:</b> Claim free Hearts and Eyes every 24 hours.\n"
+		"- <b>💸 Withdraw:</b> Access your withdrawal status.\n"
+		"- <b>📊 Stats:</b> View platform statistics.\n"
+		"- <b>📸 Proof:</b> Check out withdrawal proofs."
 	)
 	await message.reply(help_text, parse_mode=ParseMode.HTML)
