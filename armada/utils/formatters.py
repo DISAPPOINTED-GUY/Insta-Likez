@@ -61,11 +61,11 @@ def format_total_bot_stats(data) -> str:
 		[
 			"⌈ 📊 sᴛᴀᴛs ⌋",
 			"",
-			f"<b>👥 Total Users:</b> {total_users:,}",
-			f"<b>👥 Total Referrals:</b> {total_referrals:,}",
-			f"<b>❤️ Hearts Distributed:</b> {hearts_distributed:,}",
-			f"<b>👀 Eyes Distributed:</b> {eyes_distributed:,}",
-			f"<b>🎲 Bonus Claims:</b> {bonus_claims:,}",
+			f"👥 Users        : {total_users:,}",
+			f"👥 Referrals    : {total_referrals:,}\n",
+			f"❤️ Distributed : {hearts_distributed:,}",
+			f"👀 Distributed : {eyes_distributed:,}\n",
+			f"🎲 Bonus Claims : {bonus_claims:,}",
 		]
 	)
 
@@ -75,31 +75,30 @@ def format_user_stats_panel(data) -> str:
 	total_users = _as_int(data.get("total_users_count", 0))
 	normal_users = _as_int(data.get("normal_users", 0))
 	active_users = _as_int(data.get("active_users", 0))
-	deleted_users = _as_int(data.get("deleted_users", 0))
-	unreachable_users = _as_int(data.get("unreachable_users", 0))
-	successful_lookups = _as_int(data.get("successful_lookups", 0))
-	force_sub_channels = _as_int(data.get("force_sub_channels", 0))
-	prompt_rules = _as_int(data.get("prompt_rules", 0))
-	broadcast_health = float(data.get("broadcast_health", 0.0) or 0.0)
-	last_cleanup_at = _format_ist_datetime(data.get("last_cleanup_at"))
+	total_referrals = _as_int(data.get("total_referrals", 0))
+	hearts_distributed = _as_int(data.get("hearts_distributed", 0))
+	eyes_distributed = _as_int(data.get("eyes_distributed", 0))
+	bonus_claims = _as_int(data.get("bonus_claims", 0))
+	total_withdrawals = _as_int(data.get("total_withdrawals", 0))
+	conversion_rate = data.get("conversion_rate", 0.0)
+	
 	uptime = _as_int(data.get("uptime", 0))
 	uptime_days = uptime // 86400
 	return "\n".join(
 		[
 			"⌈ ⚙️ ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋",
 			"",
-			f"<b>👥 Total Users:</b> {total_users:,}",
-			f"<b>🧍 Normal Users:</b> {normal_users:,}",
-			f"<b>⚡ Active Users:</b> {active_users:,}",
-			f"<b>🗑 Deleted Users:</b> {deleted_users:,}",
-			f"<b>📭 Unreachable Users:</b> {unreachable_users:,}",
-			"",
-			f"<b>🔎 Successful Lookups:</b> {successful_lookups:,}",
-			f"<b>📡 ForceSub Channels:</b> {force_sub_channels:,}",
-			f"<b>⚙ Prompt Rules:</b> {prompt_rules:,}",
-			f"<b>📈 Broadcast Health:</b> {broadcast_health:.2f}%",
-			f"<b>🕒 Last Cleanup:</b> {last_cleanup_at}",
-			f"<b>🕒 Uptime:</b> {uptime_days} Days",
+			f"👥 Total Users   : {total_users:,}",
+			f"🧍 Normal Users  : {normal_users:,}",
+			f"⚡ Active Users  : {active_users:,}\n",
+			f"👥 Referrals     : {total_referrals:,}\n",
+			f"❤️ Distributed   : {hearts_distributed:,}",
+			f"👀 Distributed   : {eyes_distributed:,}\n",
+			f"🎲 Bonus Claims  : {bonus_claims:,}",
+			f"💸 Withdrawals   : {total_withdrawals:,}\n",
+			"━━━━━━━━━━━━━━\n",
+			f"📈 Conversion    : {conversion_rate}%",
+			f"🕒 Uptime        : {uptime_days} Days",
 		]
 	)
 

@@ -147,14 +147,16 @@ async def build_referral_message(
 	mention_line = f'<a href="tg://user?id={int(referred_user_id)}">{escape(display_name)}</a>'
 	return (
 		"⌈ 👥 ʀᴇғᴇʀʀᴀʟs ⌋\n\n"
-		"🎉 <b>Referral Successful</b>\n\n"
-		f"<b>User:</b> {mention_line}\n\n"
-		"<b>🎁 Rewards:</b>\n"
-		f"❤️ +{hearts_reward} Hearts\n"
-		f"👀 +{eyes_reward} Eyes\n\n"
-		"<b>💰 Current Balance:</b>\n"
-		f"❤️ Hearts: {referrer_hearts}\n"
-		f"👀 Eyes: {referrer_eyes}"
+		"🎉 Referral Successful\n\n"
+		f"User: {mention_line}\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"Rewards\n\n"
+		f"❤️ +{hearts_reward}\n"
+		f"👀 +{eyes_reward}\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"Current Balance\n\n"
+		f"❤️ {referrer_hearts}\n"
+		f"👀 {referrer_eyes}"
 	)
 
 
@@ -265,22 +267,22 @@ async def finalize_pending_referral(referred_user_id: int, client=None) -> dict 
 	# 6. Welcome bonus for referred user (if not already claimed)
 	welcome_claimed = bool(referred_user_doc.get("welcome_bonus_claimed", False))
 	if not welcome_claimed:
-		if await claim_user_welcome_bonus(referred_user_id, 10, 100):
-			await increment_distributed_stats(10, 100)
+		if await claim_user_welcome_bonus(referred_user_id, 20, 200):
+			await increment_distributed_stats(20, 200)
 			if client is not None:
 				try:
 					welcome_text = (
-						"⌈ ⚡ ᴡᴇʟᴄᴏᴍᴇ ʙᴏɴᴜs ⌋\n\n"
-						"🎉 <b>Welcome Bonus</b>\n"
-						"Thanks for joining!\n\n"
-						"<b>🎁 Rewards:</b>\n"
-						"❤️ +10 Hearts\n"
-						"👀 +100 Eyes\n\n"
-						"<b>💰 Current Balance:</b>\n"
-						f"❤️ Hearts: {int(referred_user_doc.get('hearts', 0) or 0) + 10}\n"
-						f"👀 Eyes: {int(referred_user_doc.get('eyes', 0) or 0) + 100}"
+						"⌈ 🎁 ᴡᴇʟᴄᴏᴍᴇ ʙᴏɴᴜs ⌋\n\n"
+						"+20 ❤️\n"
+						"+200 👀\n\n"
+						"━━━━━━━━━━━━━━\n\n"
+						f"❤️ Hearts: {int(referred_user_doc.get('hearts', 0) or 0) + 20}\n"
+						f"👀 Eyes: {int(referred_user_doc.get('eyes', 0) or 0) + 200}"
 					)
-					await client.send_message(referred_user_id, welcome_text, parse_mode=ParseMode.HTML)
+					welcome_msg = await client.send_message(referred_user_id, welcome_text, parse_mode=ParseMode.HTML)
+					if welcome_msg:
+						from armada.database.daily_bonus import send_bonus_jackpot_reaction
+						await send_bonus_jackpot_reaction(client, referred_user_id, welcome_msg.id)
 				except Exception:
 					pass
 

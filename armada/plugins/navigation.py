@@ -1,3 +1,4 @@
+import asyncio
 from armada.__init__ import bot, filters, logger
 from armada.database.users import get_user
 from armada.database.daily_bonus import (
@@ -30,17 +31,21 @@ async def nav_balance(client, message):
 	user_doc = await get_user(int(user.id))
 	hearts = int((user_doc or {}).get("hearts", 0) or 0)
 	eyes = int((user_doc or {}).get("eyes", 0) or 0)
-	referrals = int((user_doc or {}).get("total_referrals", (user_doc or {}).get("referrals", 0)) or 0)
 	
 	has_withdrawn = bool((user_doc or {}).get("has_withdrawn", False) or (user_doc or {}).get("first_withdrawal_done", False))
-	tier = "Tier 2" if has_withdrawn else "Tier 1"
+	tier = 2 if has_withdrawn else 1
+	req_hearts = 100 if has_withdrawn else 50
+	req_eyes = 1000 if has_withdrawn else 500
 
 	text = (
 		"⌈ 💰 ʙᴀʟᴀɴᴄᴇ ⌋\n\n"
-		f"<b>❤️ Hearts:</b> {hearts}\n"
-		f"<b>👀 Eyes:</b> {eyes}\n\n"
-		f"<b>🏅 Tier:</b> {tier}\n\n"
-		f"<b>👥 Referrals:</b> {referrals}"
+		f"❤️ Hearts : {hearts}\n"
+		f"👀 Eyes   : {eyes}\n\n"
+		f"🏅 Tier   : {tier}\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"💸 Withdraw Progress\n\n"
+		f"Hearts : {hearts} / {req_hearts}\n"
+		f"Eyes   : {eyes} / {req_eyes}"
 	)
 	await message.reply(text, parse_mode=ParseMode.HTML)
 
@@ -72,16 +77,20 @@ async def nav_referrals(client, message):
 	eyes_earned = hearts_earned * 10
 	
 	hearts_reward, eyes_reward = get_referral_reward(user_doc)
-	current_reward_text = f"+{hearts_reward} Hearts &amp; +{eyes_reward} Eyes per referral"
-	
+
 	text = (
 		"⌈ 👥 ʀᴇғᴇʀʀᴀʟs ⌋\n\n"
-		"<b>🔗 Referral Link</b>\n\n"
-		f"<code>{referral_link}</code>\n\n"
-		f"<b>👥 Total Referrals:</b> {referrals}\n\n"
-		f"<b>❤️ Hearts Earned:</b> {hearts_earned}\n\n"
-		f"<b>👀 Eyes Earned:</b> {eyes_earned}\n\n"
-		f"<b>🎁 Current Reward:</b> {current_reward_text}"
+		"🎯 Progress\n\n"
+		f"├ Referrals: {referrals}\n"
+		f"├ Hearts Earned: {hearts_earned} ❤️\n"
+		f"└ Eyes Earned: {eyes_earned} 👀\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"🎁 Rewards\n\n"
+		f"+{hearts_reward} ❤️ Hearts\n"
+		f"+{eyes_reward} 👀 Eyes\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"🔗 Referral Link\n\n"
+		f"<code>{referral_link}</code>"
 	)
 	await message.reply(text, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
 
@@ -106,6 +115,10 @@ async def nav_daily_bonus(client, message):
 			dice_message = await client.send_dice(chat_id=user_id, emoji="🎲")
 			roll = int(getattr(getattr(dice_message, "dice", None), "value", 0) or 0)
 			hearts_reward, eyes_reward = get_bonus_reward(roll)
+			
+			# Wait for dice animation to complete rolling
+			await asyncio.sleep(4.5)
+			
 			if hearts_reward <= 0:
 				await message.reply("⚠️ Daily Bonus could not be processed.")
 				return
@@ -151,11 +164,14 @@ async def nav_withdraw(client, message):
 
 	text = (
 		"⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋\n\n"
-		f"<b>❤️ Current Hearts:</b> {hearts}\n"
-		f"<b>👀 Current Eyes:</b> {eyes}\n\n"
-		f"<b>📉 Minimum Hearts:</b> {req_hearts}\n"
-		f"<b>📉 Minimum Eyes:</b> {req_eyes}\n\n"
-		f"<b>🚦 Status:</b> {status}"
+		f"❤️ Hearts : {hearts}\n"
+		f"👀 Eyes   : {eyes}\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"Minimum Requirements\n\n"
+		f"Hearts : {req_hearts}\n"
+		f"Eyes   : {req_eyes}\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		f"🚦 Status : {status}"
 	)
 	await message.reply(text, parse_mode=ParseMode.HTML)
 
@@ -190,28 +206,27 @@ async def nav_stats(client, message):
 		uptime_days = data["uptime"] // 86400
 		text = (
 			"⌈ ⚙️ ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋\n\n"
-			f"<b>👥 Total Users:</b> {data['total_users']:,}\n\n"
-			f"<b>🧍 Normal Users:</b> {data['normal_users']:,}\n\n"
-			f"<b>⚡ Active Users:</b> {data['active_users']:,}\n\n"
-			f"<b>👥 Total Referrals:</b> {data['total_referrals']:,}\n\n"
-			f"<b>❤️ Hearts Distributed:</b> {data['hearts_distributed']:,}\n\n"
-			f"<b>👀 Eyes Distributed:</b> {data['eyes_distributed']:,}\n\n"
-			f"<b>🎲 Bonus Claims:</b> {data['bonus_claims']:,}\n\n"
-			f"<b>💸 Total Withdrawals:</b> {data['total_withdrawals']:,}\n\n"
-			f"<b>📈 Conversion Rate:</b> {data['conversion_rate']}%\n\n"
-			f"<b>🕒 Uptime:</b> {uptime_days} Days"
+			f"👥 Total Users   : {data['total_users']:,}\n"
+			f"🧍 Normal Users  : {data['normal_users']:,}\n"
+			f"⚡ Active Users  : {data['active_users']:,}\n\n"
+			f"👥 Referrals     : {data['total_referrals']:,}\n\n"
+			f"❤️ Distributed   : {data['hearts_distributed']:,}\n"
+			f"👀 Distributed   : {data['eyes_distributed']:,}\n\n"
+			f"🎲 Bonus Claims  : {data['bonus_claims']:,}\n"
+			f"💸 Withdrawals   : {data['total_withdrawals']:,}\n\n"
+			"━━━━━━━━━━━━━━\n\n"
+			f"📈 Conversion    : {data['conversion_rate']}%\n"
+			f"🕒 Uptime        : {uptime_days} Days"
 		)
 	else:
 		data = await get_total_bot_stats()
-		start_date = "02 Jun 2026"
 		text = (
 			"⌈ 📊 sᴛᴀᴛs ⌋\n\n"
-			f"<b>👥 Total Users:</b> {data['total_users']:,}\n\n"
-			f"<b>👥 Total Referrals:</b> {data['total_referrals']:,}\n\n"
-			f"<b>❤️ Hearts Distributed:</b> {data['hearts_distributed']:,}\n\n"
-			f"<b>👀 Eyes Distributed:</b> {data['eyes_distributed']:,}\n\n"
-			f"<b>🎲 Bonus Claims:</b> {data['bonus_claims']:,}\n\n"
-			f"<b>📅 Running Since:</b> {start_date}"
+			f"👥 Users        : {data['total_users']:,}\n"
+			f"👥 Referrals    : {data['total_referrals']:,}\n\n"
+			f"❤️ Distributed : {data['hearts_distributed']:,}\n"
+			f"👀 Distributed : {data['eyes_distributed']:,}\n\n"
+			f"🎲 Bonus Claims : {data['bonus_claims']:,}"
 		)
 	
 	await message.reply(text, parse_mode=ParseMode.HTML)
@@ -247,13 +262,11 @@ async def nav_help(client, message):
 
 	help_text = (
 		"⌈ ℹ️ ʜᴇʟᴘ ⌋\n\n"
-		"Welcome to Insta-Likez! Here you can earn Hearts and Eyes by inviting friends and claiming your daily bonus.\n\n"
-		"Use the buttons on your keyboard to navigate.\n"
-		"- <b>💰 Balance:</b> View your personal wallet details.\n"
-		"- <b>👥 Referrals:</b> Get your referral link.\n"
-		"- <b>🎲 Daily Bonus:</b> Claim free Hearts and Eyes every 24 hours.\n"
-		"- <b>💸 Withdraw:</b> Access your withdrawal status.\n"
-		"- <b>📊 Stats:</b> View platform statistics.\n"
-		"- <b>📸 Proof:</b> Check out withdrawal proofs."
+		"🎲 Daily Bonus\n"
+		"Claim rewards every 24 hours.\n\n"
+		"👥 Referrals\n"
+		"Invite users and earn rewards.\n\n"
+		"💸 Withdraw\n"
+		"Reach the required thresholds."
 	)
 	await message.reply(help_text, parse_mode=ParseMode.HTML)
