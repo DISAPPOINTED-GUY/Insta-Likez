@@ -74,6 +74,37 @@ async def emperor_gifts_menu(client, callback_query):
     await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML, reply_markup=markup)
     await callback_query.answer()
 
+
+@bot.on_message(filters.private & filters.command(["gift", "gifts"]))
+async def gift_command_handler(client, message):
+    if not await enforce_access(client, message):
+        return
+
+    user = getattr(message, "from_user", None)
+    if not user or not await is_emperor(int(user.id)):
+        await message.reply("🚫 Emperor access required.")
+        return
+
+    text = (
+        "⌈ 🎁 ɢɪғᴛs ⌋\n\n"
+        "Select Distribution Method."
+    )
+
+    markup = InlineKeyboardMarkup([
+        [
+            InlineKeyboardButton("⌈ 🎯 ᴛᴀʀɢᴇᴛᴇ─ ⌋", callback_data="gift:targeted:start"),
+            InlineKeyboardButton("⌈ 🎉 ɢɪᴠᴇᴀᴡᴀʏ ⌋", callback_data="gift:giveaway:start")
+        ],
+        [
+            InlineKeyboardButton("⌈ ❌ ᴄʟᴏsᴇ ⌋", callback_data="close")
+        ]
+    ])
+
+    # Fix button text to match exact style: ⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋
+    markup.inline_keyboard[0][0].text = "⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋"
+
+    await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=markup)
+
 # ── Targeted Gifting: Start ──────────────────────────────────────────────────
 @bot.on_callback_query(filters.regex(r"^gift:targeted:start$"))
 async def gift_targeted_start(client, callback_query):
@@ -794,7 +825,7 @@ async def gift_general_cancel(client, callback_query):
     await callback_query.answer("Cancelled.")
 
 # ── User Interface: Redeem Button ────────────────────────────────────────────
-@bot.on_message(filters.private & filters.regex(r"^⌈ 🎁 ʀᴇᴅᴇᴇᴍ ⌋$"))
+@bot.on_message(filters.private & (filters.regex(r"^⌈ 🎁 ʀᴇᴅᴇᴇᴍ ⌋$") | filters.command("redeem")))
 async def user_redeem_entry(client, message):
     if not await enforce_access(client, message):
         return
