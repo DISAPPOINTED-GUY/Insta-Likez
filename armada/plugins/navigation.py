@@ -18,6 +18,7 @@ from armada.utils.keyboards import get_emperor_dashboard_keyboard
 from armada.utils.stats_helper import get_total_bot_stats, get_emperor_stats
 from datetime import datetime
 from pyrogram.enums import ParseMode
+from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
 
 @bot.on_message(filters.private & filters.regex(r"^⌈ 💰 ʙᴀʟᴀɴᴄᴇ ⌋$"))
@@ -211,7 +212,6 @@ async def nav_withdraw(client, message):
 	buttons.append(row)
 	buttons.append([InlineKeyboardButton("⌈ ❌ ᴄʟᴏsᴇ ⌋", callback_data="close")])
 
-	from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 	await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=InlineKeyboardMarkup(buttons))
 
 
