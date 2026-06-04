@@ -56,7 +56,21 @@ async def nav_referrals(client, message):
 	bot_username = await _get_bot_username(client)
 	referral_link = f"https://t.me/{bot_username}?start={user_id}" if bot_username else ""
 	referrals = int((user_doc or {}).get("total_referrals", (user_doc or {}).get("referrals", 0)) or 0)
-	hearts_earned = referrals * 10
+	
+	from armada.database.referrals import REFERRAL_RECORDS_COLLECTION, get_referral_reward
+	cursor = REFERRAL_RECORDS_COLLECTION.aggregate([
+		{"$match": {"referrer_id": int(user_id)}},
+		{"$group": {
+			"_id": None,
+			"total_hearts": {"$sum": "$reward"},
+		}}
+	])
+	res = await cursor.to_list(1)
+	hearts_earned = res[0]["total_hearts"] if res else 0
+	eyes_earned = hearts_earned * 10
+	
+	hearts_reward, eyes_reward = get_referral_reward(user_doc)
+	current_reward_text = f"+{hearts_reward} Hearts & +{eyes_reward} Eyes per referral"
 	
 	text = (
 		"👥 **Referral Center**\n\n"
@@ -65,9 +79,11 @@ async def nav_referrals(client, message):
 		"👥 Total Referrals:\n"
 		f"{referrals}\n\n"
 		"❤️ Total Hearts Earned:\n"
-		f"{hearts_earned}\n\n"
+		f"{hearts_earned} Hearts\n\n"
+		"👀 Total Eyes Earned:\n"
+		f"{eyes_earned} Eyes\n\n"
 		"🎁 Current Reward:\n"
-		"+10 Hearts per referral"
+		f"{current_reward_text}"
 	)
 	await message.reply(text, disable_web_page_preview=True)
 
@@ -255,11 +271,11 @@ async def nav_help(client, message):
 
 	help_text = (
 		"ℹ️ **Help & Information**\n\n"
-		"Welcome to Insta-Likez! Here you can earn Hearts by inviting friends and claiming your daily bonus.\n\n"
+		"Welcome to Insta-Likez! Here you can earn Hearts and Eyes by inviting friends and claiming your daily bonus.\n\n"
 		"Use the buttons on your keyboard to navigate.\n"
 		"- **💰 Balance**: View your personal wallet details.\n"
 		"- **👥 Referrals**: Get your referral link.\n"
-		"- **🎲 Daily Bonus**: Claim free Hearts every 24 hours.\n"
+		"- **🎲 Daily Bonus**: Claim free Hearts and Eyes every 24 hours.\n"
 		"- **💸 Withdraw**: Access your withdrawal status.\n"
 		"- **📊 Stats**: View platform statistics.\n"
 		"- **📸 Proof**: Check out withdrawal proofs."
