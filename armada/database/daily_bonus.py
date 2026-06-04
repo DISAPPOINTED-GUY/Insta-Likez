@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-from typing import Final
+from typing import Any, Final
 
 from pymongo import ReturnDocument
 
@@ -13,21 +13,19 @@ USERS_COLLECTION = async_db["users"]
 
 BONUS_COOLDOWN_SECONDS: Final[int] = 86400
 JACKPOT_ROLL: Final[int] = 6
-BONUS_REWARD_TABLE: dict[int, int] = {
-	1: 1,
-	2: 2,
-	3: 3,
-	4: 4,
-	5: 5,
-	JACKPOT_ROLL: 10,
+BONUS_REWARD_TABLE: dict[int, tuple[int, int]] = {
+	1: (1, 25),
+	2: (2, 50),
+	3: (3, 75),
+	4: (4, 100),
+	5: (10, 150),
+	JACKPOT_ROLL: (15, 250),
 }
-
 _BONUS_LOCKS: dict[int, asyncio.Lock] = {}
 _BONUS_LOCKS_GUARD = asyncio.Lock()
 
-
-def get_bonus_reward(roll: int) -> int:
-	return int(BONUS_REWARD_TABLE.get(int(roll), 0))
+def get_bonus_reward(roll: int) -> tuple[int, int]:
+	return BONUS_REWARD_TABLE.get(int(roll), (0, 0))
 
 
 def _coerce_timestamp(value) -> int | None:
@@ -69,26 +67,26 @@ def build_bonus_cooldown_message(remaining_seconds: int) -> str:
 	)
 
 
-def build_bonus_result_message(roll: int, reward: int, balance: int) -> str:
+def build_bonus_result_message(roll: int, hearts_reward: int, eyes_reward: int, new_hearts: int, new_eyes: int) -> str:
 	roll = int(roll)
-	reward = int(reward)
-	balance = int(balance)
 	if roll == JACKPOT_ROLL:
 		return (
-			"🎉 JACKPOT! 🎉\n\n"
-			"🎲 You rolled a 6!\n\n"
-			f"❤️ Reward: +{reward} Hearts\n\n"
-			f"💰 Current Balance: {balance} Hearts\n\n"
-			"⏰ Next Bonus:\n"
-			"24 Hours"
+			"🎉 **JACKPOT!**\n\n"
+			"You rolled a 6!\n\n"
+			f"❤️ +{hearts_reward}\n"
+			f"👀 +{eyes_reward}"
 		)
 
 	return (
-		f"🎲 Dice Result: {roll}\n\n"
-		f"❤️ Reward: +{reward} Hearts\n\n"
-		f"💰 Current Balance: {balance} Hearts\n\n"
-		"⏰ Next Bonus:\n"
-		"24 Hours"
+		"🎲 **Daily Bonus**\n\n"
+		f"Roll: {roll}\n\n"
+		"❤️ Hearts Earned:\n"
+		f"+{hearts_reward}\n\n"
+		"👀 Eyes Earned:\n"
+		f"+{eyes_reward}\n\n"
+		"💰 **New Balance**\n\n"
+		f"❤️ Hearts: {new_hearts}\n\n"
+		f"👀 Eyes: {new_eyes}"
 	)
 
 
@@ -111,8 +109,8 @@ async def bonus_claim_guard(user_id: int):
 
 async def claim_daily_bonus(user_id: int, roll: int) -> dict | None:
 	roll = int(roll)
-	reward = get_bonus_reward(roll)
-	if reward <= 0:
+	hearts, eyes = get_bonus_reward(roll)
+	if hearts <= 0:
 		return None
 
 	now_ts = int(datetime.now(timezone.utc).timestamp())
@@ -132,19 +130,27 @@ async def claim_daily_bonus(user_id: int, roll: int) -> dict | None:
 		},
 		{
 			"$set": {"last_bonus_claim": now_ts},
-			"$inc": {"balance": reward, "total_bonus_claims": 1},
+			"$inc": {
+				"hearts": hearts,
+				"eyes": eyes,
+				"balance": hearts, # compatibility
+				"likes": hearts, # compatibility
+				"total_bonus_claims": 1,
+			},
 		},
 		return_document=ReturnDocument.AFTER,
 	)
+	if claimed_user:
+		from armada.database.system import increment_distributed_stats
+		await increment_distributed_stats(hearts, eyes)
 	return claimed_user or None
 
 
-async def send_bonus_jackpot_reaction(client: object, chat_id: int, message_id: int) -> None:
+async def send_bonus_jackpot_reaction(client: Any, chat_id: int, message_id: int) -> None:
 	try:
-		set_message_reaction = getattr(client, "set_message_reaction", None)
-		if callable(set_message_reaction):
+		if hasattr(client, "set_message_reaction"):
 			try:
-				await set_message_reaction(chat_id=chat_id, message_id=message_id, emoji="🎉", is_big=True)
+				await client.set_message_reaction(chat_id=chat_id, message_id=message_id, emoji="🎉", is_big=True)
 				return
 			except TypeError:
 				pass

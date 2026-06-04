@@ -27,19 +27,18 @@ async def nav_balance(client, message):
 		return
 
 	user_doc = await get_user(int(user.id))
-	balance = int((user_doc or {}).get("balance", 0) or 0)
-	referrals = int((user_doc or {}).get("total_referrals", (user_doc or {}).get("referrals", 0)) or 0)
-	bonus_claims = int((user_doc or {}).get("bonus_claims", 0) or 0)
-	tier = str((user_doc or {}).get("tier", "Tier 1") or "Tier 1")
-	eligible = "Yes" if balance >= 50 else "No"
+	hearts = int((user_doc or {}).get("hearts", 0) or 0)
+	eyes = int((user_doc or {}).get("eyes", 0) or 0)
+	
+	has_withdrawn = bool((user_doc or {}).get("has_withdrawn", False) or (user_doc or {}).get("first_withdrawal_done", False))
+	tier = "Tier 2" if has_withdrawn else "Tier 1"
 
 	text = (
-		"💰 **Your Wallet**\n\n"
-		f"❤️ Hearts: {balance}\n\n"
-		f"🏅 Tier: {tier}\n\n"
-		f"👥 Total Referrals: {referrals}\n\n"
-		f"🎲 Bonus Claims: {bonus_claims}\n\n"
-		f"💸 Withdrawal Eligible: {eligible}"
+		"💰 **Wallet**\n\n"
+		f"❤️ Hearts: {hearts}\n\n"
+		f"👀 Eyes: {eyes}\n\n"
+		"🏅 **Tier**:\n"
+		f"{tier}"
 	)
 	await message.reply(text)
 
@@ -92,8 +91,8 @@ async def nav_daily_bonus(client, message):
 
 			dice_message = await client.send_dice(chat_id=user_id, emoji="🎲")
 			roll = int(getattr(getattr(dice_message, "dice", None), "value", 0) or 0)
-			reward = get_bonus_reward(roll)
-			if reward <= 0:
+			hearts_reward, eyes_reward = get_bonus_reward(roll)
+			if hearts_reward <= 0:
 				await message.reply("⚠️ Daily Bonus could not be processed.")
 				return
 
@@ -107,8 +106,9 @@ async def nav_daily_bonus(client, message):
 				await message.reply(build_bonus_cooldown_message(remaining_seconds))
 				return
 
-			balance = int((claimed_user or {}).get("balance", 0) or 0)
-			text = build_bonus_result_message(roll, reward, balance)
+			new_hearts = int((claimed_user or {}).get("hearts", 0) or 0)
+			new_eyes = int((claimed_user or {}).get("eyes", 0) or 0)
+			text = build_bonus_result_message(roll, hearts_reward, eyes_reward, new_hearts, new_eyes)
 			await message.reply(text)
 		except Exception:
 			logger.exception("Daily bonus flow failed for user=%s", user_id)
@@ -124,15 +124,26 @@ async def nav_withdraw(client, message):
 		return
 
 	user_doc = await get_user(int(user.id))
-	balance = int((user_doc or {}).get("balance", 0) or 0)
-	status = "Eligible" if balance >= 50 else "Not Eligible"
+	hearts = int((user_doc or {}).get("hearts", 0) or 0)
+	eyes = int((user_doc or {}).get("eyes", 0) or 0)
 	
+	has_withdrawn = bool((user_doc or {}).get("has_withdrawn", False) or (user_doc or {}).get("first_withdrawal_done", False))
+	
+	req_hearts = 100 if has_withdrawn else 50
+	req_eyes = 1000 if has_withdrawn else 500
+	
+	is_eligible = (hearts >= req_hearts and eyes >= req_eyes)
+	status = "Eligible" if is_eligible else "Not Eligible"
+
 	text = (
 		"💸 **Withdraw**\n\n"
 		"❤️ Current Balance:\n"
-		f"{balance} Hearts\n\n"
+		f"{hearts} Hearts\n\n"
+		"👀 Current Eyes:\n"
+		f"{eyes} Eyes\n\n"
 		"Minimum Withdrawal:\n"
-		"50 Hearts\n\n"
+		f"{req_hearts} Hearts\n"
+		f"{req_eyes} Eyes\n\n"
 		"Status:\n"
 		f"{status}"
 	)
@@ -175,6 +186,8 @@ async def nav_stats(client, message):
 			f"{data['total_referrals']:,}\n\n"
 			"❤️ Hearts Distributed:\n"
 			f"{data['hearts_distributed']:,}\n\n"
+			"👀 Eyes Distributed:\n"
+			f"{data['eyes_distributed']:,}\n\n"
 			"🎲 Bonus Claims:\n"
 			f"{data['bonus_claims']:,}\n\n"
 			"📦 Total Orders:\n"
@@ -201,6 +214,8 @@ async def nav_stats(client, message):
 			f"{data['total_referrals']:,}\n\n"
 			"❤️ Hearts Distributed:\n"
 			f"{data['hearts_distributed']:,}\n\n"
+			"👀 Eyes Distributed:\n"
+			f"{data['eyes_distributed']:,}\n\n"
 			"🎲 Bonus Claims:\n"
 			f"{data['bonus_claims']:,}\n\n"
 			"📅 Running Since:\n"

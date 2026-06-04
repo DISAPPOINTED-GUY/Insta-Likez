@@ -60,6 +60,10 @@ async def add_user(user_id: int) -> None:
         "last_bonus": None,
         "last_bonus_claim": None,
         "total_bonus_claims": 0,
+        "hearts": 0,
+        "eyes": 0,
+        "welcome_bonus_claimed": False,
+        "has_withdrawn": False,
       },
       "$set": {
         "last_active": now,
@@ -184,13 +188,49 @@ async def increment_user_likes(user_id: int, amount: int) -> None:
   )
 
 
-async def reward_user_referral(user_id: int, likes: int) -> None:
+async def reward_user_referral(user_id: int, hearts: int, eyes: int) -> None:
   await _ensure_users_index()
   await users_collection.update_one(
     {"$or": [{"user_id": int(user_id)}, {"_id": int(user_id)}]},
-    {"$inc": {"referrals": 1, "total_referrals": 1, "likes": int(likes), "balance": int(likes)}},
+    {
+      "$inc": {
+        "referrals": 1,
+        "total_referrals": 1,
+        "hearts": int(hearts),
+        "eyes": int(eyes),
+        # compatibility:
+        "likes": int(hearts),
+        "balance": int(hearts),
+      }
+    },
     upsert=False,
   )
+
+
+async def claim_user_welcome_bonus(user_id: int, hearts: int, eyes: int) -> bool:
+  await _ensure_users_index()
+  result = await users_collection.update_one(
+    {
+      "$and": [
+        {"$or": [{"user_id": int(user_id)}, {"_id": int(user_id)}]},
+        {"$or": [{"welcome_bonus_claimed": False}, {"welcome_bonus_claimed": {"$exists": False}}]},
+      ]
+    },
+    {
+      "$set": {
+        "welcome_bonus_claimed": True,
+      },
+      "$inc": {
+        "hearts": int(hearts),
+        "eyes": int(eyes),
+        # compatibility:
+        "balance": int(hearts),
+        "likes": int(hearts),
+      }
+    },
+    upsert=False,
+  )
+  return bool(getattr(result, "modified_count", 0))
 
 
 async def mark_referral_rewarded(user_id: int, rewarded: bool = True) -> None:

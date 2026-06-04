@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from armada.__init__ import EMPERORS, users_collection, active_users_collection
+from armada.__init__ import EMPERORS, users_collection, active_users_collection, async_db
 from armada.database.forcesub_channels import get_channels_count
 from armada.database.prompt_rules import get_rules_count
 from armada.database.system import get_system_stats
@@ -52,6 +52,22 @@ async def get_global_stats() -> dict:
 	last_cleanup_at = system_stats.get("last_cleanup_at")
 	if last_cleanup_at is not None and getattr(last_cleanup_at, "tzinfo", None) is None:
 		last_cleanup_at = last_cleanup_at.replace(tzinfo=timezone.utc)
+	hearts_distributed = _as_int(system_stats.get("hearts_distributed", 0))
+	eyes_distributed = _as_int(system_stats.get("eyes_distributed", 0))
+
+	referrals_collection = async_db["referrals"]
+	total_referrals = await referrals_collection.count_documents({})
+
+	cursor_bonus = users_collection.aggregate([{"$group": {"_id": None, "total": {"$sum": "$total_bonus_claims"}}}])
+	list_bonus = await cursor_bonus.to_list(1)
+	bonus_claims = list_bonus[0]["total"] if list_bonus else 0
+
+	cursor_withdraw = users_collection.aggregate([{"$group": {"_id": None, "total": {"$sum": "$withdrawals"}}}])
+	list_withdraw = await cursor_withdraw.to_list(1)
+	total_withdrawals = list_withdraw[0]["total"] if list_withdraw else 0
+
+	conversion_rate = round((total_referrals / active_users * 100.0), 2) if active_users > 0 else 0.0
+
 	return {
 		"historical_users": int(historical_users),
 		"normal_users": int(normal_users),
@@ -69,15 +85,15 @@ async def get_global_stats() -> dict:
 		"last_broadcast_status": str(system_stats.get("last_broadcast_status", "unknown") or "unknown"),
 		"total_emperors": len({int(user_id) for user_id in EMPERORS}),
 		"uptime": int(uptime_seconds),
-		# The following are mocked to 0 for now as per requirements
-		"total_referrals": 0,
-		"hearts_distributed": 0,
-		"bonus_claims": 0,
+		"total_referrals": int(total_referrals),
+		"hearts_distributed": int(hearts_distributed),
+		"eyes_distributed": int(eyes_distributed),
+		"bonus_claims": int(bonus_claims),
 		"total_orders": 0,
 		"likes_ordered": 0,
-		"total_withdrawals": 0,
+		"total_withdrawals": int(total_withdrawals),
 		"total_withdrawal_value": 0,
-		"conversion_rate": 0,
+		"conversion_rate": float(conversion_rate),
 	}
 
 
@@ -88,6 +104,7 @@ async def get_total_bot_stats() -> dict:
 		"total_users": data["active_users"],
 		"total_referrals": data["total_referrals"],
 		"hearts_distributed": data["hearts_distributed"],
+		"eyes_distributed": data["eyes_distributed"],
 		"bonus_claims": data["bonus_claims"],
 		"uptime": data["uptime"],
 	}

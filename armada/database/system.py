@@ -61,3 +61,12 @@ async def set_last_broadcast_status(status: str) -> None:
 		{"$set": {"last_broadcast_status": status}},
 		upsert=True,
 	)
+
+
+async def increment_distributed_stats(hearts: int, eyes: int) -> None:
+	await system_collection.update_one(
+		{"_id": SYSTEM_DOC_ID},
+		{"$inc": {"hearts_distributed": int(hearts), "eyes_distributed": int(eyes)}},
+		upsert=True,
+	)
+

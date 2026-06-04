@@ -12,6 +12,7 @@ from armada.database.users import (
 	reward_user_referral,
 	set_pending_referrer,
 	set_user_referrer,
+	claim_user_welcome_bonus,
 )
 from pyrogram.enums import ParseMode
 from pymongo import ReturnDocument
@@ -42,14 +43,15 @@ async def ensure_indexes() -> None:
 	_INDEX_READY = True
 
 
-def get_referral_reward(user_doc: dict | None = None) -> int:
+def get_referral_reward(user_doc: dict | None = None) -> tuple[int, int]:
 	user_doc = user_doc or {}
-	if bool(user_doc.get("first_withdrawal_done", False)):
-		return int(REFERRAL_REWARD_TIERS["after_first_withdrawal"])
-	return int(REFERRAL_REWARD_TIERS[DEFAULT_REFERRAL_TIER])
+	has_withdrawn = bool(user_doc.get("has_withdrawn", False) or user_doc.get("first_withdrawal_done", False))
+	if has_withdrawn:
+		return 15, 150
+	return 10, 100
 
 
-async def get_reward_for_user(user_id: int) -> int:
+async def get_reward_for_user(user_id: int) -> tuple[int, int]:
 	user_doc = await get_user(int(user_id))
 	return get_referral_reward(user_doc)
 
@@ -124,7 +126,13 @@ async def create_referral_record(referrer_id: int, referred_user_id: int, reward
 		return False
 
 
-async def build_referral_message(referred_user_id: int, reward: int, referrer_balance: int, referrer_total_referrals: int) -> str:
+async def build_referral_message(
+	referred_user_id: int,
+	hearts_reward: int,
+	eyes_reward: int,
+	referrer_hearts: int,
+	referrer_eyes: int,
+) -> str:
 	user_doc = await get_user(int(referred_user_id))
 	display_name = "referred user"
 	if user_doc:
@@ -136,27 +144,46 @@ async def build_referral_message(referred_user_id: int, reward: int, referrer_ba
 		username = str(user_doc.get("username") or "").strip().lstrip("@")
 		if username:
 			display_name = f"@{username}"
-	mention_line = f'👤 User: <a href="tg://user?id={int(referred_user_id)}">{escape(display_name)}</a>'
+	mention_line = f'<a href="tg://user?id={int(referred_user_id)}">{escape(display_name)}</a>'
 	return (
-		"🎉 New Referral!\n\n"
-		"You referred:\n\n"
-		f"{mention_line}\n"
-		f"🆔 User ID: {int(referred_user_id)}\n\n"
-		f"❤️ Reward Earned: +{int(reward)} Hearts\n\n"
-		f"💰 Current Balance: {int(referrer_balance)} Hearts\n\n"
-		f"👥 Total Referrals: {int(referrer_total_referrals)}"
+		"🎉 **Referral Successful**\n\n"
+		"User:\n"
+		f"{mention_line}\n\n"
+		"Rewards:\n\n"
+		f"❤️ +{hearts_reward}\n"
+		f"👀 +{eyes_reward}\n\n"
+		"Current Balance:\n\n"
+		f"❤️ {referrer_hearts}\n"
+		f"👀 {referrer_eyes}"
 	)
 
 
-async def notify_referrer(client, referrer_id: int, referred_user_id: int, reward: int) -> None:
+async def notify_referrer(
+	client,
+	referrer_id: int,
+	referred_user_id: int,
+	hearts_reward: int,
+	eyes_reward: int,
+) -> None:
 	referrer_doc = await get_user(int(referrer_id))
 	if not referrer_doc:
 		return
 
-	balance = int((referrer_doc.get("balance", 0) or 0))
-	total_referrals = int((referrer_doc.get("total_referrals", referrer_doc.get("referrals", 0)) or 0))
-	text = await build_referral_message(referred_user_id, reward, balance, total_referrals)
-	await client.send_message(int(referrer_id), text, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
+	referrer_hearts = int(referrer_doc.get("hearts", 0) or 0)
+	referrer_eyes = int(referrer_doc.get("eyes", 0) or 0)
+	text = await build_referral_message(
+		referred_user_id,
+		hearts_reward,
+		eyes_reward,
+		referrer_hearts,
+		referrer_eyes,
+	)
+	await client.send_message(
+		int(referrer_id),
+		text,
+		parse_mode=ParseMode.HTML,
+		disable_web_page_preview=True,
+	)
 
 
 async def save_referral_intent(referrer_id: int, referred_user_id: int) -> bool:
@@ -201,28 +228,65 @@ async def finalize_pending_referral(referred_user_id: int, client=None) -> dict 
 		await clear_pending_referral(referred_user_id)
 		return None
 
-	user_doc = await get_user(referred_user_id)
-	if not user_doc:
+	referred_user_doc = await get_user(referred_user_id)
+	if not referred_user_doc:
 		await clear_pending_referral(referred_user_id)
 		return None
 
-	reward = get_referral_reward(user_doc)
-	if not await create_referral_record(referrer_id, referred_user_id, reward):
+	referrer_doc = await get_user(referrer_id)
+	if not referrer_doc:
+		await clear_pending_referral(referred_user_id)
+		return None
+
+	# 1. Get referral reward (based on referrer's tier)
+	hearts_reward, eyes_reward = get_referral_reward(referrer_doc)
+
+	# 2. Record referral record
+	if not await create_referral_record(referrer_id, referred_user_id, hearts_reward):
 		await release_pending_referral(referred_user_id)
 		return None
 
+	# 3. Set referred user's referrer and reward referrer
 	await set_user_referrer(referred_user_id, referrer_id)
-	await reward_user_referral(referrer_id, reward)
+	await reward_user_referral(referrer_id, hearts_reward, eyes_reward)
 	await mark_referral_rewarded(referred_user_id, True)
+
+	# 4. Increment system stats for referrer's reward
+	from armada.database.system import increment_distributed_stats
+	await increment_distributed_stats(hearts_reward, eyes_reward)
+
+	# 5. Notify referrer
 	if client is not None:
 		try:
-			await notify_referrer(client, referrer_id, referred_user_id, reward)
+			await notify_referrer(client, referrer_id, referred_user_id, hearts_reward, eyes_reward)
 		except Exception:
 			pass
+
+	# 6. Welcome bonus for referred user (if not already claimed)
+	welcome_claimed = bool(referred_user_doc.get("welcome_bonus_claimed", False))
+	if not welcome_claimed:
+		if await claim_user_welcome_bonus(referred_user_id, 10, 100):
+			await increment_distributed_stats(10, 100)
+			if client is not None:
+				try:
+					welcome_text = (
+						"🎉 **Welcome Bonus**\n\n"
+						"Thanks for joining!\n\n"
+						"Rewards:\n\n"
+						"❤️ +10\n"
+						"👀 +100\n\n"
+						"Current Balance:\n\n"
+						f"❤️ {int(referred_user_doc.get('hearts', 0) or 0) + 10}\n"
+						f"👀 {int(referred_user_doc.get('eyes', 0) or 0) + 100}"
+					)
+					await client.send_message(referred_user_id, welcome_text)
+				except Exception:
+					pass
+
 	await clear_pending_referral(referred_user_id)
 
 	return {
 		"referrer_id": referrer_id,
 		"referred_user_id": referred_user_id,
-		"reward": reward,
+		"reward": hearts_reward,
 	}
