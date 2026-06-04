@@ -5,6 +5,7 @@ from armada.utils.stats_helper import get_total_bot_stats, get_emperor_stats
 from armada.utils.formatters import format_total_bot_stats, format_user_stats_panel
 from armada.utils.ui_labels import BTN_CLOSE
 from armada.utils.ui_transition import pulse_ui
+from pyrogram.enums import ParseMode
 
 
 # =========================
@@ -32,6 +33,7 @@ async def stats_command(client, message):
         total_stats = await get_total_bot_stats()
         await message.reply(
             format_total_bot_stats(total_stats),
+            parse_mode=ParseMode.HTML,
             reply_markup=InlineKeyboardMarkup(
                 [
                     [InlineKeyboardButton("🔄 Refresh", callback_data="stats")],
@@ -44,6 +46,7 @@ async def stats_command(client, message):
     emperor_stats = await get_emperor_stats()
     await message.reply(
         format_user_stats_panel(emperor_stats),
+        parse_mode=ParseMode.HTML,
         reply_markup=InlineKeyboardMarkup(
             [
                 [InlineKeyboardButton("🔄 Refresh", callback_data="stats:total")],

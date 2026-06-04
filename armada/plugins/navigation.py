@@ -16,9 +16,10 @@ from armada.utils.auth import is_emperor
 from armada.utils.keyboards import get_emperor_dashboard_keyboard
 from armada.utils.stats_helper import get_total_bot_stats, get_emperor_stats
 from datetime import datetime
+from pyrogram.enums import ParseMode
 
 
-@bot.on_message(filters.private & filters.regex("^💰 Balance$"))
+@bot.on_message(filters.private & filters.regex(r"^⌈ 💰 ʙᴀʟᴀɴᴄᴇ ⌋$"))
 async def nav_balance(client, message):
 	user = getattr(message, "from_user", None)
 	if not user:
@@ -29,21 +30,22 @@ async def nav_balance(client, message):
 	user_doc = await get_user(int(user.id))
 	hearts = int((user_doc or {}).get("hearts", 0) or 0)
 	eyes = int((user_doc or {}).get("eyes", 0) or 0)
+	referrals = int((user_doc or {}).get("total_referrals", (user_doc or {}).get("referrals", 0)) or 0)
 	
 	has_withdrawn = bool((user_doc or {}).get("has_withdrawn", False) or (user_doc or {}).get("first_withdrawal_done", False))
 	tier = "Tier 2" if has_withdrawn else "Tier 1"
 
 	text = (
-		"💰 **Wallet**\n\n"
-		f"❤️ Hearts: {hearts}\n\n"
-		f"👀 Eyes: {eyes}\n\n"
-		"🏅 **Tier**:\n"
-		f"{tier}"
+		"⌈ 💰 ʙᴀʟᴀɴᴄᴇ ⌋\n\n"
+		f"<b>❤️ Hearts:</b> {hearts}\n"
+		f"<b>👀 Eyes:</b> {eyes}\n\n"
+		f"<b>🏅 Tier:</b> {tier}\n\n"
+		f"<b>👥 Referrals:</b> {referrals}"
 	)
-	await message.reply(text)
+	await message.reply(text, parse_mode=ParseMode.HTML)
 
 
-@bot.on_message(filters.private & filters.regex("^👥 Referrals$"))
+@bot.on_message(filters.private & filters.regex(r"^⌈ 👥 ʀᴇғᴇʀʀᴀʟs ⌋$"))
 async def nav_referrals(client, message):
 	user = getattr(message, "from_user", None)
 	if not user:
@@ -70,25 +72,21 @@ async def nav_referrals(client, message):
 	eyes_earned = hearts_earned * 10
 	
 	hearts_reward, eyes_reward = get_referral_reward(user_doc)
-	current_reward_text = f"+{hearts_reward} Hearts & +{eyes_reward} Eyes per referral"
+	current_reward_text = f"+{hearts_reward} Hearts &amp; +{eyes_reward} Eyes per referral"
 	
 	text = (
-		"👥 **Referral Center**\n\n"
-		"🔗 Referral Link:\n"
-		f"{referral_link}\n\n"
-		"👥 Total Referrals:\n"
-		f"{referrals}\n\n"
-		"❤️ Total Hearts Earned:\n"
-		f"{hearts_earned} Hearts\n\n"
-		"👀 Total Eyes Earned:\n"
-		f"{eyes_earned} Eyes\n\n"
-		"🎁 Current Reward:\n"
-		f"{current_reward_text}"
+		"⌈ 👥 ʀᴇғᴇʀʀᴀʟs ⌋\n\n"
+		"<b>🔗 Referral Link</b>\n\n"
+		f"<code>{referral_link}</code>\n\n"
+		f"<b>👥 Total Referrals:</b> {referrals}\n\n"
+		f"<b>❤️ Hearts Earned:</b> {hearts_earned}\n\n"
+		f"<b>👀 Eyes Earned:</b> {eyes_earned}\n\n"
+		f"<b>🎁 Current Reward:</b> {current_reward_text}"
 	)
-	await message.reply(text, disable_web_page_preview=True)
+	await message.reply(text, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
 
 
-@bot.on_message(filters.private & filters.regex("^🎲 Daily Bonus$"))
+@bot.on_message(filters.private & filters.regex(r"^⌈ 🎲 ᴅᴀɪʟʏ ʙᴏɴᴜs ⌋$"))
 async def nav_daily_bonus(client, message):
 	user = getattr(message, "from_user", None)
 	if not user:
@@ -102,7 +100,7 @@ async def nav_daily_bonus(client, message):
 			user_doc = await get_user(user_id)
 			remaining_seconds = get_daily_bonus_remaining_seconds((user_doc or {}).get("last_bonus_claim"))
 			if remaining_seconds > 0:
-				await message.reply(build_bonus_cooldown_message(remaining_seconds))
+				await message.reply(build_bonus_cooldown_message(remaining_seconds), parse_mode=ParseMode.HTML)
 				return
 
 			dice_message = await client.send_dice(chat_id=user_id, emoji="🎲")
@@ -119,19 +117,19 @@ async def nav_daily_bonus(client, message):
 			if not claimed_user:
 				latest_user = await get_user(user_id)
 				remaining_seconds = get_daily_bonus_remaining_seconds((latest_user or {}).get("last_bonus_claim"))
-				await message.reply(build_bonus_cooldown_message(remaining_seconds))
+				await message.reply(build_bonus_cooldown_message(remaining_seconds), parse_mode=ParseMode.HTML)
 				return
 
 			new_hearts = int((claimed_user or {}).get("hearts", 0) or 0)
 			new_eyes = int((claimed_user or {}).get("eyes", 0) or 0)
 			text = build_bonus_result_message(roll, hearts_reward, eyes_reward, new_hearts, new_eyes)
-			await message.reply(text)
+			await message.reply(text, parse_mode=ParseMode.HTML)
 		except Exception:
 			logger.exception("Daily bonus flow failed for user=%s", user_id)
 			await message.reply("⚠️ Daily Bonus is temporarily unavailable.")
 
 
-@bot.on_message(filters.private & filters.regex("^💸 Withdraw$"))
+@bot.on_message(filters.private & filters.regex(r"^⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋$"))
 async def nav_withdraw(client, message):
 	user = getattr(message, "from_user", None)
 	if not user:
@@ -152,21 +150,17 @@ async def nav_withdraw(client, message):
 	status = "Eligible" if is_eligible else "Not Eligible"
 
 	text = (
-		"💸 **Withdraw**\n\n"
-		"❤️ Current Balance:\n"
-		f"{hearts} Hearts\n\n"
-		"👀 Current Eyes:\n"
-		f"{eyes} Eyes\n\n"
-		"Minimum Withdrawal:\n"
-		f"{req_hearts} Hearts\n"
-		f"{req_eyes} Eyes\n\n"
-		"Status:\n"
-		f"{status}"
+		"⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋\n\n"
+		f"<b>❤️ Current Hearts:</b> {hearts}\n"
+		f"<b>👀 Current Eyes:</b> {eyes}\n\n"
+		f"<b>📉 Minimum Hearts:</b> {req_hearts}\n"
+		f"<b>📉 Minimum Eyes:</b> {req_eyes}\n\n"
+		f"<b>🚦 Status:</b> {status}"
 	)
-	await message.reply(text)
+	await message.reply(text, parse_mode=ParseMode.HTML)
 
 
-@bot.on_message(filters.private & filters.regex("^📸 Proof$"))
+@bot.on_message(filters.private & filters.regex(r"^⌈ 📸 ᴘʀᴏᴏғ ⌋$"))
 async def nav_proof(client, message):
 	user = getattr(message, "from_user", None)
 	if not user:
@@ -175,13 +169,13 @@ async def nav_proof(client, message):
 		return
 
 	text = (
-		"📸 **Proof Center**\n\n"
+		"⌈ 📸 ᴘʀᴏᴏғ ⌋\n\n"
 		"Withdrawal proofs and payment proofs will appear here."
 	)
-	await message.reply(text)
+	await message.reply(text, parse_mode=ParseMode.HTML)
 
 
-@bot.on_message(filters.private & filters.regex("^📊 Stats$"))
+@bot.on_message(filters.private & filters.regex(r"^⌈ 📊 sᴛᴀᴛs ⌋$"))
 async def nav_stats(client, message):
 	user = getattr(message, "from_user", None)
 	if not user:
@@ -195,53 +189,35 @@ async def nav_stats(client, message):
 		data = await get_emperor_stats()
 		uptime_days = data["uptime"] // 86400
 		text = (
-			"📊 **Empire Statistics**\n\n"
-			"👥 Total Users:\n"
-			f"{data['active_users']:,}\n\n"
-			"👥 Total Referrals:\n"
-			f"{data['total_referrals']:,}\n\n"
-			"❤️ Hearts Distributed:\n"
-			f"{data['hearts_distributed']:,}\n\n"
-			"👀 Eyes Distributed:\n"
-			f"{data['eyes_distributed']:,}\n\n"
-			"🎲 Bonus Claims:\n"
-			f"{data['bonus_claims']:,}\n\n"
-			"📦 Total Orders:\n"
-			f"{data['total_orders']:,}\n\n"
-			"❤️ Total Likes Ordered:\n"
-			f"{data['likes_ordered']:,}\n\n"
-			"💸 Total Withdrawals:\n"
-			f"{data['total_withdrawals']:,}\n\n"
-			"💰 Total Withdrawal Value:\n"
-			f"₹{data['total_withdrawal_value']:,}\n\n"
-			"📈 Conversion Rate:\n"
-			f"{data['conversion_rate']}%\n\n"
-			"🕒 Uptime:\n"
-			f"{uptime_days} Days"
+			"⌈ ⚙️ ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋\n\n"
+			f"<b>👥 Total Users:</b> {data['total_users']:,}\n\n"
+			f"<b>🧍 Normal Users:</b> {data['normal_users']:,}\n\n"
+			f"<b>⚡ Active Users:</b> {data['active_users']:,}\n\n"
+			f"<b>👥 Total Referrals:</b> {data['total_referrals']:,}\n\n"
+			f"<b>❤️ Hearts Distributed:</b> {data['hearts_distributed']:,}\n\n"
+			f"<b>👀 Eyes Distributed:</b> {data['eyes_distributed']:,}\n\n"
+			f"<b>🎲 Bonus Claims:</b> {data['bonus_claims']:,}\n\n"
+			f"<b>💸 Total Withdrawals:</b> {data['total_withdrawals']:,}\n\n"
+			f"<b>📈 Conversion Rate:</b> {data['conversion_rate']}%\n\n"
+			f"<b>🕒 Uptime:</b> {uptime_days} Days"
 		)
 	else:
 		data = await get_total_bot_stats()
 		start_date = "02 Jun 2026"
 		text = (
-			"📊 **Community Statistics**\n\n"
-			"👥 Total Users:\n"
-			f"{data['total_users']:,}\n\n"
-			"👥 Total Referrals:\n"
-			f"{data['total_referrals']:,}\n\n"
-			"❤️ Hearts Distributed:\n"
-			f"{data['hearts_distributed']:,}\n\n"
-			"👀 Eyes Distributed:\n"
-			f"{data['eyes_distributed']:,}\n\n"
-			"🎲 Bonus Claims:\n"
-			f"{data['bonus_claims']:,}\n\n"
-			"📅 Running Since:\n"
-			f"{start_date}"
+			"⌈ 📊 sᴛᴀᴛs ⌋\n\n"
+			f"<b>👥 Total Users:</b> {data['total_users']:,}\n\n"
+			f"<b>👥 Total Referrals:</b> {data['total_referrals']:,}\n\n"
+			f"<b>❤️ Hearts Distributed:</b> {data['hearts_distributed']:,}\n\n"
+			f"<b>👀 Eyes Distributed:</b> {data['eyes_distributed']:,}\n\n"
+			f"<b>🎲 Bonus Claims:</b> {data['bonus_claims']:,}\n\n"
+			f"<b>📅 Running Since:</b> {start_date}"
 		)
 	
-	await message.reply(text)
+	await message.reply(text, parse_mode=ParseMode.HTML)
 
 
-@bot.on_message(filters.private & filters.regex("^⚙️ Emperor Panel$"))
+@bot.on_message(filters.private & filters.regex(r"^⌈ ⚙️ ᴇᴍᴘᴇʀᴏʀ ᴘᴀɴᴇʟ ⌋$"))
 async def nav_emperor_panel(client, message):
 	user = getattr(message, "from_user", None)
 	if not user:
@@ -254,14 +230,14 @@ async def nav_emperor_panel(client, message):
 		return
 
 	text = (
-		"⚙️ **Emperor Panel**\n\n"
+		"⌈ ⚙️ ᴇᴍᴘᴇʀᴏʀ ᴘᴀɴᴇʟ ⌋\n\n"
 		"Welcome to the management panel.\n"
 		"Use the buttons below to manage bot configuration."
 	)
-	await message.reply(text, reply_markup=get_emperor_dashboard_keyboard())
+	await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=get_emperor_dashboard_keyboard())
 
 
-@bot.on_message(filters.private & filters.regex("^ℹ️ Help$"))
+@bot.on_message(filters.private & filters.regex(r"^⌈ ℹ️ ʜᴇʟᴘ ⌋$"))
 async def nav_help(client, message):
 	user = getattr(message, "from_user", None)
 	if not user:
@@ -270,14 +246,12 @@ async def nav_help(client, message):
 		return
 
 	help_text = (
-		"ℹ️ **Help & Information**\n\n"
-		"Welcome to Insta-Likez! Here you can earn Hearts and Eyes by inviting friends and claiming your daily bonus.\n\n"
-		"Use the buttons on your keyboard to navigate.\n"
-		"- **💰 Balance**: View your personal wallet details.\n"
-		"- **👥 Referrals**: Get your referral link.\n"
-		"- **🎲 Daily Bonus**: Claim free Hearts and Eyes every 24 hours.\n"
-		"- **💸 Withdraw**: Access your withdrawal status.\n"
-		"- **📊 Stats**: View platform statistics.\n"
-		"- **📸 Proof**: Check out withdrawal proofs."
+		"⌈ ℹ️ ʜᴇʟᴘ ⌋\n\n"
+		"<b>🎲 Daily Bonus</b>\n"
+		"Claim rewards every 24 hours.\n\n"
+		"<b>👥 Referrals</b>\n"
+		"Invite friends and earn rewards.\n\n"
+		"<b>💸 Withdraw</b>\n"
+		"Reach the required thresholds to withdraw."
 	)
-	await message.reply(help_text)
+	await message.reply(help_text, parse_mode=ParseMode.HTML)

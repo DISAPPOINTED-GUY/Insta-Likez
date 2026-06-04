@@ -146,15 +146,15 @@ async def build_referral_message(
 			display_name = f"@{username}"
 	mention_line = f'<a href="tg://user?id={int(referred_user_id)}">{escape(display_name)}</a>'
 	return (
-		"🎉 **Referral Successful**\n\n"
-		"User:\n"
-		f"{mention_line}\n\n"
-		"Rewards:\n\n"
-		f"❤️ +{hearts_reward}\n"
-		f"👀 +{eyes_reward}\n\n"
-		"Current Balance:\n\n"
-		f"❤️ {referrer_hearts}\n"
-		f"👀 {referrer_eyes}"
+		"⌈ 👥 ʀᴇғᴇʀʀᴀʟs ⌋\n\n"
+		"🎉 <b>Referral Successful</b>\n\n"
+		f"<b>User:</b> {mention_line}\n\n"
+		"<b>🎁 Rewards:</b>\n"
+		f"❤️ +{hearts_reward} Hearts\n"
+		f"👀 +{eyes_reward} Eyes\n\n"
+		"<b>💰 Current Balance:</b>\n"
+		f"❤️ Hearts: {referrer_hearts}\n"
+		f"👀 Eyes: {referrer_eyes}"
 	)
 
 
@@ -270,16 +270,17 @@ async def finalize_pending_referral(referred_user_id: int, client=None) -> dict 
 			if client is not None:
 				try:
 					welcome_text = (
-						"🎉 **Welcome Bonus**\n\n"
+						"⌈ ⚡ ᴡᴇʟᴄᴏᴍᴇ ʙᴏɴᴜs ⌋\n\n"
+						"🎉 <b>Welcome Bonus</b>\n"
 						"Thanks for joining!\n\n"
-						"Rewards:\n\n"
-						"❤️ +10\n"
-						"👀 +100\n\n"
-						"Current Balance:\n\n"
-						f"❤️ {int(referred_user_doc.get('hearts', 0) or 0) + 10}\n"
-						f"👀 {int(referred_user_doc.get('eyes', 0) or 0) + 100}"
+						"<b>🎁 Rewards:</b>\n"
+						"❤️ +10 Hearts\n"
+						"👀 +100 Eyes\n\n"
+						"<b>💰 Current Balance:</b>\n"
+						f"❤️ Hearts: {int(referred_user_doc.get('hearts', 0) or 0) + 10}\n"
+						f"👀 Eyes: {int(referred_user_doc.get('eyes', 0) or 0) + 100}"
 					)
-					await client.send_message(referred_user_id, welcome_text)
+					await client.send_message(referred_user_id, welcome_text, parse_mode=ParseMode.HTML)
 				except Exception:
 					pass
 

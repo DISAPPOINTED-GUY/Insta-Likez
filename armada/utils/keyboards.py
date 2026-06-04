@@ -4,13 +4,13 @@ from armada.__init__ import InlineKeyboardButton, InlineKeyboardMarkup
 
 def get_persistent_keyboard(is_emperor: bool = False) -> ReplyKeyboardMarkup:
 	buttons = [
-		[KeyboardButton("💰 Balance"), KeyboardButton("👥 Referrals")],
-		[KeyboardButton("🎲 Daily Bonus"), KeyboardButton("💸 Withdraw")],
-		[KeyboardButton("📊 Stats"), KeyboardButton("📸 Proof")],
-		[KeyboardButton("ℹ️ Help")],
+		[KeyboardButton("⌈ 💰 ʙᴀʟᴀɴᴄᴇ ⌋"), KeyboardButton("⌈ 👥 ʀᴇғᴇʀʀᴀʟs ⌋")],
+		[KeyboardButton("⌈ 🎲 ᴅᴀɪʟʏ ʙᴏɴᴜs ⌋"), KeyboardButton("⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋")],
+		[KeyboardButton("⌈ 📊 sᴛᴀᴛs ⌋"), KeyboardButton("⌈ 📸 ᴘʀᴏᴏғ ⌋")],
+		[KeyboardButton("⌈ ℹ️ ʜᴇʟᴘ ⌋")],
 	]
 	if is_emperor:
-		buttons.append([KeyboardButton("⚙️ Emperor Panel")])
+		buttons.append([KeyboardButton("⌈ ⚙️ ᴇᴍᴘᴇʀᴏʀ ᴘᴀɴᴇʟ ⌋")])
 		
 	return ReplyKeyboardMarkup(
 		buttons,

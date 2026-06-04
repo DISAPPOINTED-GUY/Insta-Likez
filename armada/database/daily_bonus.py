@@ -61,9 +61,9 @@ def format_bonus_cooldown(remaining_seconds: int) -> str:
 def build_bonus_cooldown_message(remaining_seconds: int) -> str:
 	formatted_remaining = format_bonus_cooldown(remaining_seconds)
 	return (
-		"⏳ Daily Bonus already claimed.\n\n"
-		"Time Remaining:\n"
-		f"{formatted_remaining}"
+		"⌈ 🎲 ᴅᴀɪʟʏ ʙᴏɴᴜs ⌋\n\n"
+		"⏳ <b>Daily Bonus already claimed.</b>\n\n"
+		f"<b>Time Remaining:</b> <code>{formatted_remaining}</code>"
 	)
 
 
@@ -71,21 +71,23 @@ def build_bonus_result_message(roll: int, hearts_reward: int, eyes_reward: int, 
 	roll = int(roll)
 	if roll == JACKPOT_ROLL:
 		return (
-			"🎉 **JACKPOT!**\n\n"
-			"You rolled a 6!\n\n"
-			f"❤️ +{hearts_reward}\n"
-			f"👀 +{eyes_reward}"
+			"⌈ 🎲 ᴅᴀɪʟʏ ʙᴏɴᴜs ⌋\n\n"
+			"🎉 <b>JACKPOT!</b>\n\n"
+			"<b>You rolled a 6!</b>\n\n"
+			f"❤️ +{hearts_reward} Hearts\n"
+			f"👀 +{eyes_reward} Eyes\n\n"
+			"<b>💰 New Balance:</b>\n"
+			f"❤️ Hearts: {new_hearts}\n"
+			f"👀 Eyes: {new_eyes}"
 		)
 
 	return (
-		"🎲 **Daily Bonus**\n\n"
-		f"Roll: {roll}\n\n"
-		"❤️ Hearts Earned:\n"
-		f"+{hearts_reward}\n\n"
-		"👀 Eyes Earned:\n"
-		f"+{eyes_reward}\n\n"
-		"💰 **New Balance**\n\n"
-		f"❤️ Hearts: {new_hearts}\n\n"
+		"⌈ 🎲 ᴅᴀɪʟʏ ʙᴏɴᴜs ⌋\n\n"
+		f"<b>🎲 Roll:</b> {roll}\n\n"
+		f"<b>❤️ Hearts Earned:</b> +{hearts_reward}\n\n"
+		f"<b>👀 Eyes Earned:</b> +{eyes_reward}\n\n"
+		"<b>💰 New Balance:</b>\n"
+		f"❤️ Hearts: {new_hearts}\n"
 		f"👀 Eyes: {new_eyes}"
 	)
 
