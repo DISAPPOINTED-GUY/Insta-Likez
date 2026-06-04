@@ -56,7 +56,17 @@ try:
     MONGO_URI = os.getenv("MONGO_URI")
     API_ID = int(os.getenv("API_ID"))
     API_HASH = os.getenv("API_HASH")
-    PANEL_API = os.getenv("PANEL_API")
+    PANEL_URI= os.getenv("PANEL_URI")
+    PANEL_API_KEY = os.getenv("PANEL_API_KEY")
+    LIKES_SERVICE_ID=os.getenv("LIKES_SERVICE_ID")
+    VIEWS_SERVICE_ID=os.getenv("VIEWS_SERVICE_ID")
+    PROOFS_CHANNEL_ID=os.getenv("PROOFS_CHANNEL_ID")
+
+    WITHDRAWALS_ENABLED = True
+    if not LIKES_SERVICE_ID or not VIEWS_SERVICE_ID:
+        logger.warning("Withdrawal service IDs (LIKES_SERVICE_ID or VIEWS_SERVICE_ID) are missing. Withdrawals will be disabled.")
+        WITHDRAWALS_ENABLED = False
+
     # MongoDB setup (single instance)
     try:
         mongo_client = MongoClient(MONGO_URI)
@@ -68,6 +78,7 @@ try:
         async_user_state_collection = async_db['user_states']
         users_collection = async_db['users']
         active_users_collection = async_db['active_users']
+        orders_collection = async_db['orders']
 
         broadcast_state_collection = async_db['broadcast_state']
         # Compatibility aliases expected by various modules
@@ -82,9 +93,18 @@ try:
         raise
 
     # Pyrogram Client
-    bot = Client("user2num", bot_token=BOTTOKEN, api_id=API_ID, api_hash=API_HASH)
+    bot = Client("insta-likez", bot_token=BOTTOKEN, api_id=API_ID, api_hash=API_HASH)
+
+    # Wrap bot.start to load background sync task on startup
+    _original_start = bot.start
+    async def _new_start():
+        await _original_start()
+        from armada.utils.sync import start_background_sync
+        await start_background_sync(bot)
+    bot.start = _new_start
 
 except Exception as e:
     logger.critical(f"Fatal error during bot initialization: {e}", exc_info=True)
     import sys
     sys.exit(1)
+

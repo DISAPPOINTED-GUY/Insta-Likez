@@ -150,6 +150,18 @@ async def nav_withdraw(client, message):
 	if not await enforce_access(client, message):
 		return
 
+	from armada.__init__ import WITHDRAWALS_ENABLED
+	if not WITHDRAWALS_ENABLED:
+		text = (
+			"⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋\n\n"
+			"💸 Withdrawal Status\n\n"
+			"━━━━━━━━━━━━━━\n\n"
+			"⚠️ <b>Withdrawals are temporarily disabled.</b>\n"
+			"Please contact support or try again later."
+		)
+		await message.reply(text, parse_mode=ParseMode.HTML)
+		return
+
 	user_doc = await get_user(int(user.id))
 	hearts = int((user_doc or {}).get("hearts", 0) or 0)
 	eyes = int((user_doc or {}).get("eyes", 0) or 0)
@@ -159,21 +171,49 @@ async def nav_withdraw(client, message):
 	req_hearts = 100 if has_withdrawn else 50
 	req_eyes = 1000 if has_withdrawn else 500
 	
-	is_eligible = (hearts >= req_hearts and eyes >= req_eyes)
-	status = "Eligible" if is_eligible else "Not Eligible"
+	eligible_texts = []
+	if hearts >= req_hearts:
+		eligible_texts.append("❤️ Hearts Available")
+	if eyes >= req_eyes:
+		eligible_texts.append("👀 Eyes Available")
 
+	if not eligible_texts:
+		# Case 1: Neither eligible
+		text = (
+			"⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋\n\n"
+			"💸 Withdrawal Status\n\n"
+			f"❤️ Hearts : {hearts} / {req_hearts}\n"
+			f"👀 Eyes   : {eyes} / {req_eyes}\n\n"
+			"━━━━━━━━━━━━━━\n\n"
+			"You are not eligible for withdrawal yet."
+		)
+		await message.reply(text, parse_mode=ParseMode.HTML)
+		return
+
+	# Case 2, 3, 4: Eligible
+	avail_str = "\n".join(eligible_texts)
 	text = (
 		"⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋\n\n"
-		f"❤️ Hearts : {hearts}\n"
-		f"👀 Eyes   : {eyes}\n\n"
+		"💸 Available Withdrawals\n\n"
+		f"{avail_str}\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"Minimum Requirements\n\n"
-		f"Hearts : {req_hearts}\n"
-		f"Eyes   : {req_eyes}\n\n"
-		"━━━━━━━━━━━━━━\n\n"
-		f"🚦 Status : {status}"
+		"Select a withdrawal option."
 	)
-	await message.reply(text, parse_mode=ParseMode.HTML)
+
+	# Build keyboard
+	buttons = []
+	row = []
+	if hearts >= req_hearts:
+		row.append(InlineKeyboardButton("⌈ ❤️ ʜᴇᴀʀᴛs ⌋", callback_data="withdraw:likes"))
+	if eyes >= req_eyes:
+		row.append(InlineKeyboardButton("⌈ 👀 ᴇʏᴇs ⌋", callback_data="withdraw:views"))
+	
+	buttons.append(row)
+	buttons.append([InlineKeyboardButton("⌈ ❌ ᴄʟᴏsᴇ ⌋", callback_data="close")])
+
+	from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+	await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=InlineKeyboardMarkup(buttons))
+
 
 
 @bot.on_message(filters.private & filters.regex(r"^⌈ 📸 ᴘʀᴏᴏғ ⌋$"))

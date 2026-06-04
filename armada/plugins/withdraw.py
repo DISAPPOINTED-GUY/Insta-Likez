@@ -1,0 +1,558 @@
+import time
+import re
+import logging
+import os
+from datetime import datetime, timezone
+from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from pyrogram.enums import ParseMode
+
+from armada.__init__ import (
+    bot,
+    filters,
+    logger,
+    users_collection,
+    async_user_state_collection,
+    orders_collection,
+    WITHDRAWALS_ENABLED
+)
+from armada.database.users import get_user
+from armada.utils.force_sub import check_force_sub, send_force_sub_prompt
+from armada.utils.access_gate import enforce_access
+from armada.utils.panel_client import PanelClient
+
+# URL Validation Regex
+URL_REGEX = re.compile(
+    r'^https?://'
+    r'(?:(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+(?:[A-Z]{2,6}\.?|[A-Z0-9-]{2,}\.?)|'
+    r'localhost|'
+    r'\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})'
+    r'(?::\d+)?'
+    r'(?:/?|[/?]\S+)$', re.IGNORECASE
+)
+
+def is_valid_url(url: str) -> bool:
+    return bool(URL_REGEX.match(url))
+
+# Service limit cache variables
+_services_cache = None
+_services_cache_time = 0
+
+async def get_service_limit(service_id: int) -> tuple[int, int]:
+    global _services_cache, _services_cache_time
+    now = time.time()
+    
+    # Try refreshing if 10 mins have passed
+    if not _services_cache or now - _services_cache_time > 600:
+        try:
+            panel = PanelClient()
+            res = await panel.services()
+            if isinstance(res, list):
+                _services_cache = {int(s["service"]): s for s in res if "service" in s}
+                _services_cache_time = now
+            elif isinstance(res, dict) and "error" not in res:
+                _services_cache = {int(k): v for k, v in res.items()}
+                _services_cache_time = now
+            logger.info("Successfully refreshed SMM panel service limits cache.")
+        except Exception:
+            logger.exception("Failed to refresh service limits cache. Using stale cache.")
+
+    min_val, max_val = None, None
+    if _services_cache and service_id in _services_cache:
+        s_data = _services_cache[service_id]
+        try:
+            min_val = int(s_data.get("min"))
+        except (TypeError, ValueError):
+            pass
+        try:
+            max_val = int(s_data.get("max"))
+        except (TypeError, ValueError):
+            pass
+
+    # Default fallbacks if not found or cache failed
+    if min_val is None:
+        min_val = 50 if service_id == int(os.getenv("LIKES_SERVICE_ID", 0)) else 500
+    if max_val is None:
+        max_val = 100000
+
+    return min_val, max_val
+
+# Database Setup: TTL Index for auto-expiring wizard state after 30 minutes (1800 seconds)
+@bot.on_start()
+async def _setup_ttl_index(client):
+    try:
+        await async_user_state_collection.create_index("updated_at", expireAfterSeconds=1800)
+        logger.info("Created TTL index for user_states collection successfully.")
+    except Exception:
+        logger.exception("Failed to create TTL index for user_states.")
+
+# ── Callback Handler: Asset Choice ───────────────────────────────────────────
+@bot.on_callback_query(filters.regex(r"^withdraw:(likes|views)$"))
+async def withdraw_asset_callback(client, callback_query):
+    if not await enforce_access(client, callback_query):
+        return
+
+    user = getattr(callback_query, "from_user", None)
+    if not user:
+        await callback_query.answer()
+        return
+    user_id = int(user.id)
+
+    if not WITHDRAWALS_ENABLED:
+        await callback_query.answer("⚠️ Withdrawals are temporarily disabled.", show_alert=True)
+        return
+
+    # Check eligibility again
+    user_doc = await get_user(user_id)
+    hearts = int((user_doc or {}).get("hearts", 0) or 0)
+    eyes = int((user_doc or {}).get("eyes", 0) or 0)
+    
+    has_withdrawn = bool((user_doc or {}).get("has_withdrawn", False) or (user_doc or {}).get("first_withdrawal_done", False))
+    req_hearts = 100 if has_withdrawn else 50
+    req_eyes = 1000 if has_withdrawn else 500
+
+    withdraw_type = callback_query.data.split(":")[-1]
+    
+    if withdraw_type == "likes":
+        if hearts < req_hearts:
+            await callback_query.answer("⚠️ You do not meet the minimum balance for Hearts.", show_alert=True)
+            return
+        label = "Hearts"
+        emoji = "❤️"
+    else:
+        if eyes < req_eyes:
+            await callback_query.answer("⚠️ You do not meet the minimum balance for Eyes.", show_alert=True)
+            return
+        label = "Eyes"
+        emoji = "👀"
+
+    # Save initial wizard state
+    await async_user_state_collection.update_one(
+        {"user_id": user_id},
+        {
+            "$set": {
+                "user_id": user_id,
+                "mode": "awaiting_withdraw_link",
+                "withdraw_type": withdraw_type,
+                "updated_at": datetime.now(timezone.utc)
+            }
+        },
+        upsert=True
+    )
+
+    text = (
+        f"⌈ {emoji} {label.upper()} ⌋\n\n"
+        "Paste your post link."
+    )
+    await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
+    await callback_query.answer()
+
+# ── Intercept State Messages ──────────────────────────────────────────────────
+@bot.on_message(filters.private & filters.text & ~filters.regex(r"^/"), group=-2)
+async def withdraw_state_handler(client, message):
+    user = getattr(message, "from_user", None)
+    if not user:
+        return
+    user_id = int(user.id)
+
+    state_doc = await async_user_state_collection.find_one({"user_id": user_id})
+    if not state_doc:
+        message.continue_propagation()
+        return
+
+    mode = state_doc.get("mode")
+    if mode not in ["awaiting_withdraw_link", "awaiting_withdraw_quantity"]:
+        message.continue_propagation()
+        return
+
+    # Inactivity check (30 minutes)
+    updated_at = state_doc.get("updated_at")
+    if updated_at:
+        if updated_at.tzinfo is None:
+            updated_at = updated_at.replace(tzinfo=timezone.utc)
+        now = datetime.now(timezone.utc)
+        if (now - updated_at).total_seconds() > 1800:
+            await async_user_state_collection.delete_one({"user_id": user_id})
+            await message.reply("⏳ <b>Withdrawal session expired due to inactivity.</b>\nPlease try again.", parse_mode=ParseMode.HTML)
+            return
+
+    if mode == "awaiting_withdraw_link":
+        await handle_withdraw_link(client, message, state_doc)
+    elif mode == "awaiting_withdraw_quantity":
+        await handle_withdraw_quantity(client, message, state_doc)
+
+# ── Wizard Step 2: Handle Link ────────────────────────────────────────────────
+async def handle_withdraw_link(client, message, state_doc):
+    user_id = state_doc["user_id"]
+    link = message.text.strip()
+
+    if not is_valid_url(link):
+        text = (
+            "⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋\n\n"
+            "⚠️ Invalid URL. Please paste a valid link."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
+        return
+
+    # Save link and transition to quantity state
+    await async_user_state_collection.update_one(
+        {"user_id": user_id},
+        {
+            "$set": {
+                "withdraw_link": link,
+                "mode": "awaiting_withdraw_quantity",
+                "updated_at": datetime.now(timezone.utc)
+            }
+        }
+    )
+
+    user_doc = await get_user(user_id)
+    withdraw_type = state_doc.get("withdraw_type")
+    
+    if withdraw_type == "likes":
+        balance = int((user_doc or {}).get("hearts", 0) or 0)
+        label = "Hearts"
+        emoji = "❤️"
+    else:
+        balance = int((user_doc or {}).get("eyes", 0) or 0)
+        label = "Eyes"
+        emoji = "👀"
+
+    text = (
+        f"⌈ {emoji} {label.upper()} ⌋\n\n"
+        f"Available {label}: {balance}\n\n"
+        "Enter quantity."
+    )
+    await message.reply(text, parse_mode=ParseMode.HTML)
+
+# ── Wizard Step 3: Handle Quantity ────────────────────────────────────────────
+async def handle_withdraw_quantity(client, message, state_doc):
+    user_id = state_doc["user_id"]
+    withdraw_type = state_doc["withdraw_type"]
+    raw_qty = message.text.strip()
+
+    if not raw_qty.isdigit():
+        await message.reply("⚠️ Quantity must be a positive whole number.")
+        return
+
+    quantity = int(raw_qty)
+    if quantity <= 0:
+        await message.reply("⚠️ Quantity must be greater than zero.")
+        return
+
+    user_doc = await get_user(user_id)
+    balance_key = "hearts" if withdraw_type == "likes" else "eyes"
+    balance = int((user_doc or {}).get(balance_key, 0) or 0)
+
+    if quantity > balance:
+        await message.reply(f"⚠️ Quantity exceeds your available balance ({balance}).")
+        return
+
+    # Check Tier requirements
+    has_withdrawn = bool((user_doc or {}).get("has_withdrawn", False) or (user_doc or {}).get("first_withdrawal_done", False))
+    if withdraw_type == "likes":
+        tier_min = 100 if has_withdrawn else 50
+        service_id = int(os.getenv("LIKES_SERVICE_ID", 0))
+    else:
+        tier_min = 1000 if has_withdrawn else 500
+        service_id = int(os.getenv("VIEWS_SERVICE_ID", 0))
+
+    # Fetch panel service limits (handles availability gracefully)
+    smm_min, smm_max = await get_service_limit(service_id)
+    min_allowed = max(tier_min, smm_min)
+
+    if quantity < min_allowed:
+        await message.reply(f"⚠️ Quantity is below the minimum required ({min_allowed}).")
+        return
+
+    if quantity > smm_max:
+        await message.reply(f"⚠️ Quantity exceeds the maximum service limit ({smm_max}).")
+        return
+
+    # Save quantity and transition to confirming state
+    await async_user_state_collection.update_one(
+        {"user_id": user_id},
+        {
+            "$set": {
+                "withdraw_quantity": quantity,
+                "mode": "confirming_withdraw",
+                "updated_at": datetime.now(timezone.utc)
+            }
+        }
+    )
+
+    type_label = "❤️ Hearts" if withdraw_type == "likes" else "👀 Eyes"
+    link = state_doc["withdraw_link"]
+
+    text = (
+        "⌈ 💸 ᴄᴏɴғɪʀᴍ ᴏʀᴅᴇʀ ⌋\n\n"
+        "Type\n"
+        f"{type_label}\n\n"
+        "━━━━━━━━━━━━━━\n\n"
+        "Quantity\n"
+        f"{quantity}\n\n"
+        "━━━━━━━━━━━━━━\n\n"
+        "Link\n"
+        f"{link}\n\n"
+        "━━━━━━━━━━━━━━\n\n"
+        "Proceed?"
+    )
+
+    markup = InlineKeyboardMarkup([
+        [
+            InlineKeyboardButton("⌈ ✅ ᴄᴏɴғɪʀᴍ ⌋", callback_data="withdraw:confirm"),
+            InlineKeyboardButton("⌈ ❌ ᴄᴀɴᴄᴇʟ ⌋", callback_data="withdraw:cancel")
+        ]
+    ])
+
+    await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=markup)
+
+# ── Callback Handlers: Confirm / Cancel ───────────────────────────────────────
+@bot.on_callback_query(filters.regex(r"^withdraw:(confirm|cancel)$"))
+async def withdraw_confirm_cancel_callback(client, callback_query):
+    if not await enforce_access(client, callback_query):
+        return
+
+    user = getattr(callback_query, "from_user", None)
+    if not user:
+        await callback_query.answer()
+        return
+    user_id = int(user.id)
+
+    state_doc = await async_user_state_collection.find_one({"user_id": user_id})
+    if not state_doc or state_doc.get("mode") != "confirming_withdraw":
+        await callback_query.answer("⚠️ Session expired. Please start over.", show_alert=True)
+        return
+
+    action = callback_query.data.split(":")[-1]
+
+    if action == "cancel":
+        await async_user_state_collection.delete_one({"user_id": user_id})
+        try:
+            await callback_query.message.delete()
+        except Exception:
+            pass
+
+        text = (
+            "⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋\n\n"
+            "Order cancelled."
+        )
+        await client.send_message(user_id, text, parse_mode=ParseMode.HTML)
+        await callback_query.answer("Order cancelled.")
+        return
+
+    # Action is confirm: Place order
+    withdraw_type = state_doc["withdraw_type"]
+    quantity = state_doc["withdraw_quantity"]
+    link = state_doc["withdraw_link"]
+
+    # Recheck balance, tier and force-sub
+    user_doc = await get_user(user_id)
+    balance_key = "hearts" if withdraw_type == "likes" else "eyes"
+    balance = int((user_doc or {}).get(balance_key, 0) or 0)
+    has_withdrawn = bool((user_doc or {}).get("has_withdrawn", False) or (user_doc or {}).get("first_withdrawal_done", False))
+    tier_min = (100 if has_withdrawn else 50) if withdraw_type == "likes" else (1000 if has_withdrawn else 500)
+
+    # 1. Force sub check
+    if not await check_force_sub(client, user_id):
+        await send_force_sub_prompt(client, callback_query)
+        return
+
+    # 2. Tier minimum check
+    if quantity < tier_min:
+        await callback_query.answer("⚠️ You no longer meet eligibility requirements.", show_alert=True)
+        return
+
+    # 3. Atomic Deduction
+    inc_query = {balance_key: -quantity}
+    if withdraw_type == "likes":
+        inc_query["balance"] = -quantity
+        inc_query["likes"] = -quantity
+
+    deduct_result = await users_collection.update_one(
+        {
+            "$or": [{"user_id": user_id}, {"_id": user_id}],
+            balance_key: {"$gte": quantity}
+        },
+        {
+            "$inc": inc_query,
+            "$set": {
+                "last_active": datetime.now(timezone.utc)
+            }
+        }
+    )
+
+    if getattr(deduct_result, "modified_count", 0) == 0:
+        await callback_query.answer("⚠️ Insufficient balance. Order aborted.", show_alert=True)
+        await async_user_state_collection.delete_one({"user_id": user_id})
+        return
+
+    # Place SMM panel order
+    service_id = int(os.getenv("LIKES_SERVICE_ID" if withdraw_type == "likes" else "VIEWS_SERVICE_ID", 0))
+    panel = PanelClient()
+
+    logger.info("Placing SMM order for user_id=%d type=%s service_id=%d qty=%d", user_id, withdraw_type, service_id, quantity)
+    
+    order_id = None
+    explicit_error = None
+    is_unknown_failure = False
+
+    try:
+        response = await panel.order(service_id, link, quantity)
+        if isinstance(response, dict):
+            if "order" in response:
+                order_id = str(response["order"])
+            elif "error" in response:
+                explicit_error = str(response["error"])
+            elif "http_error" in response:
+                is_unknown_failure = True
+                logger.error("HTTP error during SMM panel order: %s", response)
+            else:
+                is_unknown_failure = True
+                logger.error("Invalid response fields from SMM panel order: %s", response)
+        else:
+            is_unknown_failure = True
+            logger.error("Non-dictionary response from SMM panel order: %s", response)
+    except Exception as e:
+        is_unknown_failure = True
+        logger.exception("Exception occurred while communicating with SMM panel")
+
+    now = datetime.now(timezone.utc)
+    time_str = now.strftime("%Y-%m-%d %H:%M UTC")
+
+    # Clear state in all ending branches
+    await async_user_state_collection.delete_one({"user_id": user_id})
+
+    # Branch on SMM outcome
+    if order_id:
+        # CASE 1: Success
+        # Upgrade user tier and increment withdrawal stats
+        await users_collection.update_one(
+            {"$or": [{"user_id": user_id}, {"_id": user_id}]},
+            {
+                "$inc": {"withdrawals": 1},
+                "$set": {
+                    "has_withdrawn": True,
+                    "first_withdrawal_done": True
+                }
+            }
+        )
+
+        # Store order record
+        order_doc = {
+            "order_id": order_id,
+            "user_id": user_id,
+            "type": withdraw_type,
+            "quantity": quantity,
+            "link": link,
+            "status": "Pending",
+            "service_id": service_id,
+            "created_at": now,
+            "updated_at": now,
+            "status_history": [
+                {"status": "Pending", "time": now}
+            ]
+        }
+        await orders_collection.insert_one(order_doc)
+
+        type_label = "❤️ Hearts" if withdraw_type == "likes" else "👀 Eyes"
+        text = (
+            "⌈ ✅ ᴏʀᴅᴇʀ ᴄʀᴇᴀᴛᴇᴅ ⌋\n\n"
+            f"{type_label}\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            f"<b>Quantity:</b> {quantity}\n\n"
+            f"<b>Order ID:</b> {order_id}\n\n"
+            "<b>Status:</b> Pending"
+        )
+        await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
+        await callback_query.answer("Order successfully placed!")
+
+        # Post to Proof log
+        await send_proof_log(client, callback_query.from_user, withdraw_type, quantity, link, order_id, "Pending", time_str)
+
+    elif explicit_error:
+        # CASE 2: Explicit Rejection -> Atomic Refund
+        refund_inc = {balance_key: quantity}
+        if withdraw_type == "likes":
+            refund_inc["balance"] = quantity
+            refund_inc["likes"] = quantity
+
+        await users_collection.update_one(
+            {"$or": [{"user_id": user_id}, {"_id": user_id}]},
+            {"$inc": refund_inc}
+        )
+
+        text = (
+            "⌈ ❌ ᴏʀᴅᴇʀ ғᴀɪʟᴇᴅ ⌋\n\n"
+            "The service provider rejected the request:\n"
+            f"<b>{explicit_error}</b>\n\n"
+            "Your balance has been refunded."
+        )
+        await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
+        await callback_query.answer("Order rejected. Refunded.", show_alert=True)
+
+    else:
+        # CASE 3: Unknown / Network Failure -> No Refund, Set to VerificationRequired
+        temp_order_id = f"unknown_{user_id}_{int(time.time())}"
+        
+        order_doc = {
+            "order_id": temp_order_id,
+            "user_id": user_id,
+            "type": withdraw_type,
+            "quantity": quantity,
+            "link": link,
+            "status": "VerificationRequired",
+            "service_id": service_id,
+            "created_at": now,
+            "updated_at": now,
+            "status_history": [
+                {"status": "VerificationRequired", "time": now}
+            ]
+        }
+        await orders_collection.insert_one(order_doc)
+
+        text = (
+            "⌈ ⚠️ ᴠᴇʀɪғɪᴄᴀᴛɪᴏɴ ʀᴇqᴜɪʀᴇᴅ ⌋\n\n"
+            "We were unable to verify your order status immediately due to a network delay.\n"
+            "The transaction is being held for verification.\n\n"
+            f"<b>Quantity:</b> {quantity}\n"
+            f"<b>Link:</b> {link}\n"
+            "<b>Status:</b> Verification Required"
+        )
+        await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
+        await callback_query.answer("Order pending verification.", show_alert=True)
+
+        # Post to Proof log
+        await send_proof_log(client, callback_query.from_user, withdraw_type, quantity, link, temp_order_id, "VerificationRequired", time_str)
+
+# ── Proof Channel Sender ──────────────────────────────────────────────────────
+async def send_proof_log(client, user, withdraw_type, quantity, link, order_id, status, time_str):
+    from armada.__init__ import PROOFS_CHANNEL_ID
+    target = PROOFS_CHANNEL_ID
+    
+    if not target:
+        from armada.plugins.start import _proofs_url
+        url = _proofs_url()
+        if url:
+            if "t.me/" in url:
+                username = url.split("t.me/")[-1].strip("/")
+                if not username.startswith("+") and not username.startswith("joinchat/"):
+                    target = f"@{username}"
+    
+    if target:
+        try:
+            username_line = f"👤 @{user.username}" if user.username else f"👤 <a href='tg://user?id={user.id}'>{user.first_name}</a>"
+            type_line = "❤️ Hearts" if withdraw_type == "likes" else "👀 Eyes"
+            proof_text = (
+                "⌈ 📸 ᴏʀᴅᴇʀ ʟᴏɢ ⌋\n\n"
+                f"{username_line}\n\n"
+                f"{type_line}\n\n"
+                f"📦 Quantity\n{quantity}\n\n"
+                f"🔗 Link\n{link}\n\n"
+                f"🆔 Order\n{order_id}\n\n"
+                f"📊 Status\n{status}\n\n"
+                f"🕒 {time_str}"
+            )
+            await client.send_message(target, proof_text, parse_mode=ParseMode.HTML)
+            logger.info("Proof log sent successfully to channel: %s", target)
+        except Exception:
+            logger.exception("Failed to send proof log message to channel: %s", target)
