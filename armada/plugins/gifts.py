@@ -35,19 +35,12 @@ async def generate_unique_giveaway_key() -> str:
         if not exists:
             return key
 
-# Database Setup: Unique index on key, index on timestamp
-@bot.on_start()
-async def _setup_gift_indexes(client):
-    try:
-        await giveaway_keys_collection.create_index("key", unique=True)
-        await gift_logs_collection.create_index("timestamp")
-        logger.info("Created indexes for giveaway_keys and gift_logs collections successfully.")
-    except Exception:
-        logger.exception("Failed to create indexes for gift system.")
+
 
 # ── Emperor Dashboard Entry ──────────────────────────────────────────────────
 @bot.on_callback_query(filters.regex(r"^emperor:gifts$"))
 async def emperor_gifts_menu(client, callback_query):
+    logger.info("[GIFT] emperor_gifts_menu callback user=%s", callback_query.from_user.id if callback_query.from_user else None)
     if not await enforce_access(client, callback_query):
         return
 
@@ -108,6 +101,7 @@ async def gift_command_handler(client, message):
 # ── Targeted Gifting: Start ──────────────────────────────────────────────────
 @bot.on_callback_query(filters.regex(r"^gift:targeted:start$"))
 async def gift_targeted_start(client, callback_query):
+    logger.info("[GIFT] gift_targeted_start callback user=%s", callback_query.from_user.id if callback_query.from_user else None)
     if not await enforce_access(client, callback_query):
         return
 
@@ -139,6 +133,7 @@ async def gift_targeted_start(client, callback_query):
 # ── Giveaway: Start ──────────────────────────────────────────────────────────
 @bot.on_callback_query(filters.regex(r"^gift:giveaway:start$"))
 async def gift_giveaway_start(client, callback_query):
+    logger.info("[GIFT] gift_giveaway_start callback user=%s", callback_query.from_user.id if callback_query.from_user else None)
     if not await enforce_access(client, callback_query):
         return
 
@@ -275,6 +270,7 @@ async def handle_targeted_recipient(client, message, state_doc):
 # ── Targeted Gifting Asset Selection Callbacks ────────────────────────────────
 @bot.on_callback_query(filters.regex(r"^gift:targeted:asset:(likes|views|both)$"))
 async def gift_targeted_asset_callback(client, callback_query):
+    logger.info("[GIFT] gift_targeted_asset_callback callback user=%s data=%s", callback_query.from_user.id if callback_query.from_user else None, callback_query.data)
     if not await enforce_access(client, callback_query):
         return
 
@@ -453,8 +449,9 @@ async def show_targeted_confirmation(message, recipient, type_label, amt_label):
     await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=markup)
 
 # ── Targeted Distribution: Confirm / Cancel Callbacks ────────────────────────
-@bot.on_callback_query(filters.regex(r"^gift:targeted:(confirm|cancel)$"))
-async def gift_targeted_confirm_cancel(client, callback_query):
+@bot.on_callback_query(filters.regex(r"^gift:targeted:confirm$"))
+async def gift_targeted_confirm(client, callback_query):
+    logger.info("[GIFT] gift_targeted_confirm callback user=%s", callback_query.from_user.id if callback_query.from_user else None)
     if not await enforce_access(client, callback_query):
         return
 
@@ -467,17 +464,6 @@ async def gift_targeted_confirm_cancel(client, callback_query):
     state_doc = await async_user_state_collection.find_one({"user_id": user_id})
     if not state_doc or state_doc.get("mode") != "confirming_targeted_gift":
         await callback_query.answer("⚠️ Session expired.", show_alert=True)
-        return
-
-    action = callback_query.data.split(":")[-1]
-
-    if action == "cancel":
-        await async_user_state_collection.delete_one({"user_id": user_id})
-        try:
-            await callback_query.message.delete()
-        except Exception:
-            pass
-        await callback_query.answer("Distribution cancelled.")
         return
 
     # Confirm Targeted Gift
@@ -549,9 +535,30 @@ async def gift_targeted_confirm_cancel(client, callback_query):
     await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
     await callback_query.answer("Gift distributed successfully!")
 
+
+@bot.on_callback_query(filters.regex(r"^gift:targeted:cancel$"))
+async def gift_targeted_cancel(client, callback_query):
+    logger.info("[GIFT] gift_targeted_cancel callback user=%s", callback_query.from_user.id if callback_query.from_user else None)
+    if not await enforce_access(client, callback_query):
+        return
+
+    user = getattr(callback_query, "from_user", None)
+    if not user or not await is_emperor(int(user.id)):
+        await callback_query.answer("🚫 Emperor access required.", show_alert=True)
+        return
+
+    user_id = int(user.id)
+    await async_user_state_collection.delete_one({"user_id": user_id})
+    try:
+        await callback_query.message.delete()
+    except Exception:
+        pass
+    await callback_query.answer("Distribution cancelled.")
+
 # ── Giveaway: Asset Selection Callbacks ──────────────────────────────────────
 @bot.on_callback_query(filters.regex(r"^gift:giveaway:asset:(likes|views|both)$"))
 async def gift_giveaway_asset_callback(client, callback_query):
+    logger.info("[GIFT] gift_giveaway_asset_callback callback user=%s data=%s", callback_query.from_user.id if callback_query.from_user else None, callback_query.data)
     if not await enforce_access(client, callback_query):
         return
 
@@ -728,8 +735,9 @@ async def show_giveaway_confirmation(message, type_label, amt_label):
     await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=markup)
 
 # ── Giveaway: Confirm / Cancel Callbacks ──────────────────────────────────────
-@bot.on_callback_query(filters.regex(r"^gift:giveaway:(confirm|cancel)$"))
-async def gift_giveaway_confirm_cancel(client, callback_query):
+@bot.on_callback_query(filters.regex(r"^gift:giveaway:confirm$"))
+async def gift_giveaway_confirm(client, callback_query):
+    logger.info("[GIFT] gift_giveaway_confirm callback user=%s", callback_query.from_user.id if callback_query.from_user else None)
     if not await enforce_access(client, callback_query):
         return
 
@@ -742,17 +750,6 @@ async def gift_giveaway_confirm_cancel(client, callback_query):
     state_doc = await async_user_state_collection.find_one({"user_id": user_id})
     if not state_doc or state_doc.get("mode") != "confirming_giveaway":
         await callback_query.answer("⚠️ Session expired.", show_alert=True)
-        return
-
-    action = callback_query.data.split(":")[-1]
-
-    if action == "cancel":
-        await async_user_state_collection.delete_one({"user_id": user_id})
-        try:
-            await callback_query.message.delete()
-        except Exception:
-            pass
-        await callback_query.answer("Giveaway cancelled.")
         return
 
     # Confirm Giveaway -> Key Generation (Collision Checked Loop)
@@ -806,23 +803,25 @@ async def gift_giveaway_confirm_cancel(client, callback_query):
     await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
     await callback_query.answer("Giveaway key created successfully!")
 
-# ── General Cancel Callback ──────────────────────────────────────────────────
-@bot.on_callback_query(filters.regex(r"^gift:(targeted|giveaway):cancel$"))
-async def gift_general_cancel(client, callback_query):
+
+@bot.on_callback_query(filters.regex(r"^gift:giveaway:cancel$"))
+async def gift_giveaway_cancel(client, callback_query):
+    logger.info("[GIFT] gift_giveaway_cancel callback user=%s", callback_query.from_user.id if callback_query.from_user else None)
     if not await enforce_access(client, callback_query):
         return
 
     user = getattr(callback_query, "from_user", None)
-    if not user:
-        await callback_query.answer()
+    if not user or not await is_emperor(int(user.id)):
+        await callback_query.answer("🚫 Emperor access required.", show_alert=True)
         return
 
-    await async_user_state_collection.delete_one({"user_id": int(user.id)})
+    user_id = int(user.id)
+    await async_user_state_collection.delete_one({"user_id": user_id})
     try:
         await callback_query.message.delete()
     except Exception:
         pass
-    await callback_query.answer("Cancelled.")
+    await callback_query.answer("Giveaway cancelled.")
 
 # ── User Interface: Redeem Button ────────────────────────────────────────────
 @bot.on_message(filters.private & (filters.regex(r"^⌈ 🎁 ʀᴇᴅᴇᴇᴍ ⌋$") | filters.command("redeem")))

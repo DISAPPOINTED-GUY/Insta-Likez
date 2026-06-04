@@ -76,14 +76,6 @@ async def get_service_limit(service_id: int) -> tuple[int, int]:
 
     return min_val, max_val
 
-# Database Setup: TTL Index for auto-expiring wizard state after 30 minutes (1800 seconds)
-@bot.on_start()
-async def _setup_ttl_index(client):
-    try:
-        await async_user_state_collection.create_index("updated_at", expireAfterSeconds=1800)
-        logger.info("Created TTL index for user_states collection successfully.")
-    except Exception:
-        logger.exception("Failed to create TTL index for user_states.")
 
 # ── Callback Handler: Asset Choice ───────────────────────────────────────────
 @bot.on_callback_query(filters.regex(r"^withdraw:(likes|views)$"))

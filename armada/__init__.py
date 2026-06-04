@@ -100,10 +100,18 @@ try:
     # Pyrogram Client
     bot = Client("insta-likez", bot_token=BOTTOKEN, api_id=API_ID, api_hash=API_HASH)
 
-    # Wrap bot.start to load background sync task on startup
+    # Wrap bot.start to load background sync task and database indexes on startup
     _original_start = bot.start
     async def _new_start():
         await _original_start()
+        try:
+            await async_user_state_collection.create_index("updated_at", expireAfterSeconds=1800)
+            await giveaway_keys_collection.create_index("key", unique=True)
+            await gift_logs_collection.create_index("timestamp")
+            logger.info("Database indexes initialized successfully.")
+        except Exception as e:
+            logger.error(f"Failed to initialize database indexes: {e}", exc_info=True)
+
         from armada.utils.sync import start_background_sync
         await start_background_sync(bot)
     bot.start = _new_start
