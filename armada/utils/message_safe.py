@@ -18,7 +18,6 @@ async def _send_action_safe(client, chat_id: int | str, action: ChatAction):
 async def safe_send_message(client, chat_id: int | str, text: str, **kwargs):
 	"""Sends a message safely with error handling and retry logic for FloodWait."""
 	await _send_action_safe(client, chat_id, ChatAction.TYPING)
-	await asyncio.sleep(0.25)
 	try:
 		return await client.send_message(chat_id, text, **kwargs)
 	except FloodWait as e:
@@ -75,7 +74,6 @@ async def safe_send_photo(client, chat_id: int | str, photo, caption: str = "", 
 		return await safe_send_message(client, chat_id, text=caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
 
 	await _send_action_safe(client, chat_id, ChatAction.UPLOAD_PHOTO)
-	await asyncio.sleep(0.25)
 
 	if isinstance(photo, str) and os.path.exists(photo):
 		try:
@@ -110,7 +108,6 @@ async def safe_reply_photo(message, photo, caption: str = "", reply_markup=None,
 		logger.warning(f"Photo input is invalid: {photo}. Falling back to safe text reply.")
 		if client:
 			await _send_action_safe(client, message.chat.id, ChatAction.TYPING)
-			await asyncio.sleep(0.25)
 		try:
 			return await message.reply(caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
 		except Exception as e:
@@ -119,7 +116,6 @@ async def safe_reply_photo(message, photo, caption: str = "", reply_markup=None,
 
 	if client:
 		await _send_action_safe(client, message.chat.id, ChatAction.UPLOAD_PHOTO)
-		await asyncio.sleep(0.25)
 
 	if isinstance(photo, str) and os.path.exists(photo):
 		try:
@@ -145,7 +141,6 @@ async def safe_reply_photo(message, photo, caption: str = "", reply_markup=None,
 		logger.warning(f"Failed to reply photo raw: {e}. Trying text fallback.", exc_info=True)
 		if client:
 			await _send_action_safe(client, message.chat.id, ChatAction.TYPING)
-			await asyncio.sleep(0.25)
 		try:
 			return await message.reply(caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
 		except Exception as e2:
@@ -156,13 +151,9 @@ async def safe_reply_photo(message, photo, caption: str = "", reply_markup=None,
 async def safe_edit_message_media(message, photo, caption: str = "", reply_markup=None, parse_mode=ParseMode.HTML, **kwargs):
 	"""Edits message media safely. If the photo does not exist or fails, falls back to edit_caption or edit_text."""
 	from pyrogram.types import InputMediaPhoto
-	client = getattr(message, "_client", None)
 
 	if not is_valid_photo(photo):
 		logger.warning(f"Photo input is invalid for edit_media: {photo}. Falling back to edit_caption.")
-		if client:
-			await _send_action_safe(client, message.chat.id, ChatAction.TYPING)
-			await asyncio.sleep(0.25)
 		try:
 			return await message.edit_caption(caption=caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
 		except Exception:
@@ -171,10 +162,6 @@ async def safe_edit_message_media(message, photo, caption: str = "", reply_marku
 			except Exception as e:
 				logger.error(f"Failed both edit_caption and edit_text fallbacks: {e}", exc_info=True)
 				return None
-
-	if client:
-		await _send_action_safe(client, message.chat.id, ChatAction.UPLOAD_PHOTO)
-		await asyncio.sleep(0.25)
 
 	if isinstance(photo, str) and os.path.exists(photo):
 		try:
@@ -214,9 +201,6 @@ async def safe_edit_message_media(message, photo, caption: str = "", reply_marku
 		)
 	except Exception as e:
 		logger.warning(f"Failed to edit_media: {e}. Trying edit_caption instead.", exc_info=True)
-		if client:
-			await _send_action_safe(client, message.chat.id, ChatAction.TYPING)
-			await asyncio.sleep(0.25)
 		try:
 			return await message.edit_caption(caption=caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
 		except Exception as e2:
@@ -226,10 +210,6 @@ async def safe_edit_message_media(message, photo, caption: str = "", reply_marku
 
 async def safe_edit_caption(message, caption: str, reply_markup=None, parse_mode=ParseMode.HTML, **kwargs):
 	"""Edits message caption safely. Falls back to edit_text if editing caption is not supported."""
-	client = getattr(message, "_client", None)
-	if client:
-		await _send_action_safe(client, message.chat.id, ChatAction.TYPING)
-		await asyncio.sleep(0.25)
 	try:
 		return await message.edit_caption(caption=caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
 	except FloodWait as e:
@@ -244,6 +224,7 @@ async def safe_edit_caption(message, caption: str, reply_markup=None, parse_mode
 		except Exception as e2:
 			logger.error(f"edit_text fallback also failed: {e2}", exc_info=True)
 			return None
+
 
 
 
