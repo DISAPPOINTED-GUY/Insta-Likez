@@ -42,13 +42,14 @@ async def nav_balance(client, message):
 
 	text = (
 		"⌈ 💰 ʙᴀʟᴀɴᴄᴇ ⌋\n\n"
+		"<b>💰 Current Balance</b>\n"
+		f"❤️ Likes: <b>{hearts:,}</b>\n"
+		f"👀 Views: <b>{eyes:,}</b>\n"
+		f"🏅 Tier: <b>{tier}</b>\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		f"<b>❤️ Likes:</b> {hearts:,}\n"
-		f"<b>👀 Views:</b> {eyes:,}\n"
-		f"<b>🏅 Tier:</b> {tier}\n\n"
-		"━━━━━━━━━━━━━━\n\n"
-		f"<b>❤️ Progress:</b> {hearts:,} / {req_hearts:,}\n"
-		f"<b>👀 Progress:</b> {eyes:,} / {req_eyes:,}"
+		"<b>🎯 Withdrawal Progress</b>\n"
+		f"❤️ <b>{hearts:,}</b> / {req_hearts:,}\n"
+		f"👀 <b>{eyes:,}</b> / {req_eyes:,}"
 	)
 	await message.reply(text, parse_mode=ParseMode.HTML)
 
@@ -83,14 +84,15 @@ async def nav_referrals(client, message):
 
 	text = (
 		"⌈ 👥 ʀᴇғᴇʀʀᴀʟs ⌋\n\n"
+		"<b>🚀 Referral Activity</b>\n"
+		f"👥 Referrals: <b>{referrals:,}</b>\n"
+		f"❤️ Likes Earned: <b>{hearts_earned:,}</b>\n"
+		f"👀 Views Earned: <b>{eyes_earned:,}</b>\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		f"<b>👥 Referrals:</b> {referrals:,}\n"
-		f"<b>❤️ Likes Earned:</b> {hearts_earned:,}\n"
-		f"<b>👀 Views Earned:</b> {eyes_earned:,}\n\n"
+		f"<b>🎁 Per Referral</b>\n"
+		f"❤️ <b>+{hearts_reward:,}</b> Likes  👀 <b>+{eyes_reward:,}</b> Views\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		f"<b>🎁 Per Referral:</b> +{hearts_reward:,} Likes, +{eyes_reward:,} Views\n\n"
-		"━━━━━━━━━━━━━━\n\n"
-		"<b>🔗 Referral Link</b>\n"
+		"<b>🔗 Your Referral Link</b>\n"
 		f"<code>{referral_link}</code>"
 	)
 	await message.reply(text, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
@@ -155,10 +157,9 @@ async def nav_withdraw(client, message):
 	if not WITHDRAWALS_ENABLED:
 		text = (
 			"⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋\n\n"
-			"━━━━━━━━━━━━━━\n\n"
-			"💸 Withdrawal Status\n\n"
-			"⚠️ <b>Withdrawals are temporarily disabled.</b>\n"
-			"Please contact support or try again later."
+			"<b>⚠️ Withdrawals Disabled</b>\n"
+			"Withdrawals are temporarily unavailable.\n"
+			"<i>Please try again later.</i>"
 		)
 		await message.reply(text, parse_mode=ParseMode.HTML)
 		return
@@ -182,11 +183,11 @@ async def nav_withdraw(client, message):
 		# Case 1: Neither eligible
 		text = (
 			"⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋\n\n"
+			"<b>🎯 Withdrawal Progress</b>\n"
+			f"❤️ <b>{hearts:,}</b> / {req_hearts:,}\n"
+			f"👀 <b>{eyes:,}</b> / {req_eyes:,}\n\n"
 			"━━━━━━━━━━━━━━\n\n"
-			f"<b>❤️ Likes:</b> {hearts:,} / {req_hearts:,}\n"
-			f"<b>👀 Views:</b> {eyes:,} / {req_eyes:,}\n\n"
-			"━━━━━━━━━━━━━━\n\n"
-			"You are not eligible for withdrawal yet."
+			"<i>Keep earning to unlock withdrawals.</i>"
 		)
 		await message.reply(text, parse_mode=ParseMode.HTML)
 		return
@@ -195,10 +196,10 @@ async def nav_withdraw(client, message):
 	avail_str = "\n".join(eligible_texts)
 	text = (
 		"⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋\n\n"
-		"━━━━━━━━━━━━━━\n\n"
+		"<b>✅ Ready to Withdraw</b>\n"
 		f"{avail_str}\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"Select a withdrawal option."
+		"<i>Select a withdrawal option below.</i>"
 	)
 
 	# Build keyboard
@@ -226,11 +227,10 @@ async def nav_proof(client, message):
 
 	text = (
 		"⌈ 📸 ᴘʀᴏᴏғs ⌋\n\n"
-		"━━━━━━━━━━━━━━\n\n"
 		"<b>🛡 Verification Feed</b>\n"
 		"Recent completed withdrawals are published here.\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		f"<b>Channel:</b> {_proofs_url() or '@proof_channel'}"
+		f"{_proofs_url() or '@proof_channel'}"
 	)
 	await message.reply(text, parse_mode=ParseMode.HTML)
 
@@ -293,9 +293,8 @@ async def nav_emperor_panel(client, message):
 
 	text = (
 		"⌈ ⚙️ ᴇᴍᴘᴇʀᴏʀ ᴘᴀɴᴇʟ ⌋\n\n"
-		"━━━━━━━━━━━━━━\n\n"
-		"Welcome to the management panel.\n"
-		"Use the buttons below to manage bot configuration."
+		"<b>⚙️ Management Panel</b>\n"
+		"<i>Use the buttons below to manage bot configuration.</i>"
 	)
 	await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=get_emperor_dashboard_keyboard())
 
@@ -310,14 +309,13 @@ async def nav_help(client, message):
 
 	help_text = (
 		"⌈ ℹ️ ʜᴇʟᴘ ⌋\n\n"
+		"<b>🎲 Daily Bonus</b>\n"
+		"Claim free Likes and Views every 24 hours.\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"🎲 Daily Bonus\n"
-		"Claim rewards every 24 hours.\n\n"
+		"<b>👥 Referrals</b>\n"
+		"Invite friends and earn bonus Likes and Views.\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"👥 Referrals\n"
-		"Invite users and earn rewards.\n\n"
-		"━━━━━━━━━━━━━━\n\n"
-		"💸 Withdraw\n"
-		"Reach the required thresholds."
+		"<b>💸 Withdraw</b>\n"
+		"Exchange your balance for Instagram Likes and Views."
 	)
 	await message.reply(help_text, parse_mode=ParseMode.HTML)

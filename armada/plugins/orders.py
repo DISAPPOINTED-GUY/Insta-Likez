@@ -124,12 +124,11 @@ async def _render_orders_page(user_id: int, page: int = 1) -> tuple[str, InlineK
     # Format message text
     text = (
         "⌈ 📦 ᴏʀᴅᴇʀs ⌋\n\n"
+        "<b>📊 Orders Status</b>\n"
+        f"📦 Total: <b>\n{total_orders:,}</b>\n"
+        f"✅ <b>{completed:,}</b>\n  🔵 <b>{processing:,}</b>  🟡 <b>{pending:,}</b>  🔴 <b>{failed:,}</b>\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        f"<b>📦 Total:</b> {total_orders:,}\n"
-        f"<b>🟢 Completed:</b> {completed:,}  <b>🔵 Processing:</b> {processing:,}\n"
-        f"<b>🟡 Pending:</b> {pending:,}  <b>🔴 Failed:</b> {failed:,}\n\n"
-        "━━━━━━━━━━━━━━\n\n"
-        f"Page {page} / {total_pages}"
+        f"<i>Page {page} / {total_pages}</i>"
     )
 
     # Generate keyboard buttons (2 columns)
@@ -196,10 +195,10 @@ async def _render_order_details(user_id: int, order_id: str, page: int) -> tuple
     # Format Details Page Header
     text_lines = [
         "⌈ 📦 ᴏʀᴅᴇʀ ᴅᴇᴛᴀɪʟs ⌋\n\n"
-        "━━━━━━━━━━━━━━\n\n"
-        f"<b>Order ID:</b> <code>{order_id}</code>\n"
-        f"<b>Asset:</b> {asset_display}  <b>Qty:</b> {order.get('quantity', 0):,}\n"
-        f"<b>Status:</b> {status_display}\n"
+        "<b>📦 Order Details</b>\n"
+        f"ID: <code>{order_id}</code>\n"
+        f"Asset: {asset_display}  Qty: <b>{order.get('quantity', 0):,}</b>\n"
+        f"Status: {status_display}\n"
     ]
 
     # Dynamically display Activity Timeline if available

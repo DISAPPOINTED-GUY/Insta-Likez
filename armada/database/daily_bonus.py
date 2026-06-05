@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
@@ -63,7 +63,7 @@ def build_bonus_cooldown_message(remaining_seconds: int) -> str:
 	return (
 		"⌈ 🎲 ᴅᴀɪʟʏ ʙᴏɴᴜs ⌋\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		f"<b>⏳ Next Roll In:</b> <code>{formatted_remaining}</code>"
+		f"<b>You have already claimed your Daily Bonus❗\n\n Come Back In:</b> <code>{formatted_remaining}</code> <b> for another bonus🚩"
 	)
 
 
@@ -73,25 +73,26 @@ def build_bonus_result_message(roll: int, hearts_reward: int, eyes_reward: int, 
 		return (
 			"⌈ 🎲 ᴅᴀɪʟʏ ʙᴏɴᴜs ⌋\n\n"
 			"━━━━━━━━━━━━━━\n\n"
-			f"<b>🎲 Roll:</b> 6  🎉 <b>JACKPOT</b>\n\n"
+			"<b>🎁 Rewards</b>\n"
+			f"❤️ Likes: <b>+{hearts_reward}</b>\n"
+			f"👀 Views: <b>+{eyes_reward}</b>\n\n"
 			"━━━━━━━━━━━━━━\n\n"
-			f"<b>❤️ Reward:</b> +{hearts_reward} Likes\n"
-			f"<b>👀 Reward:</b> +{eyes_reward} Views\n\n"
-			"━━━━━━━━━━━━━━\n\n"
-			f"<b>❤️ Balance:</b> {new_hearts}\n"
-			f"<b>👀 Balance:</b> {new_eyes}"
+			"<b>💰 Balance</b>\n"
+			f"❤️ Likes: <b>{new_hearts}</b>\n"
+			f"👀 Views: <b>{new_eyes}</b>"
 		)
 
 	return (
-		"⌈ 🎲 ᴅᴀɪʟʏ ʙᴏɴᴜs ⌋\n\n"
+		"\u2308 \ud83c\udfb2 \u1d05\u1d00\u026a\u029f\u028f \u0299\u1d0f\u0274\u1d1as \u230b\n\n"
+		f"<b>🎲 Roll: {roll}</b>\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		f"<b>🎲 Roll:</b> {roll}\n\n"
+		"<b>🎁 Rewards</b>\n"
+		f"❤️ Likes: <b>+{hearts_reward}</b>\n"
+		f"👀 Views: <b>+{eyes_reward}</b>\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		f"<b>❤️ Reward:</b> +{hearts_reward} Likes\n"
-		f"<b>👀 Reward:</b> +{eyes_reward} Views\n\n"
-		"━━━━━━━━━━━━━━\n\n"
-		f"<b>❤️ Balance:</b> {new_hearts}\n"
-		f"<b>👀 Balance:</b> {new_eyes}"
+		"<b>💰 Balance</b>\n"
+		f"❤️ Likes: <b>{new_hearts}</b>\n"
+		f"👀 Views: <b>{new_eyes}</b>"
 	)
 
 

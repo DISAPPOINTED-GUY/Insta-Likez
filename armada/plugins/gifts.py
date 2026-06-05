@@ -589,9 +589,7 @@ async def gift_targeted_confirm(client, callback_query):
 
     notify_text = (
         "⌈ 🎁 ʀᴇᴄᴇɪᴠᴇᴅ ⌋\n\n"
-        "━━━━━━━━━━━━━━\n\n"
-        "<b>🎁 Creator Reward</b>\n\n"
-        "A reward has been added to your account:\n\n"
+        "<b>🎁 Reward Received</b>\n"
         + "\n".join(notify_parts)
     )
 
@@ -605,11 +603,8 @@ async def gift_targeted_confirm(client, callback_query):
 
     text = (
         "⌈ 🎁 ɢɪғᴛ sᴇɴᴛ ⌋\n\n"
-        "━━━━━━━━━━━━━━\n\n"
-        "<b>✅ Distribution Completed</b>\n\n"
-        "Successfully sent rewards to user.\n\n"
-        "━━━━━━━━━━━━━━\n\n"
-        f"Recipient ID  <b>{recipient_id}</b>"
+        "<b>✅ Distribution Completed</b>\n"
+        f"Recipient: <code>{recipient_id}</code>"
     )
     await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
     await callback_query.answer("Gift distributed successfully!")
@@ -919,13 +914,11 @@ async def gift_giveaway_confirm(client, callback_query):
 
     text = (
         "⌈ 🎉 ɢɪᴠᴇᴀᴡᴀʏ ⌋\n\n"
+        "<b>✅ Distribution Key Created</b>\n"
+        f"❤️ Likes: <b>{hearts_qty:,}</b>  👀 Views: <b>{eyes_qty:,}</b>\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "<b>✅ Distribution Key Created</b>\n\n"
-        f"❤️ Likes: {hearts_qty:,}\n"
-        f"👀 Views: {eyes_qty:,}\n\n"
-        "━━━━━━━━━━━━━━\n\n"
-        "Key\n"
-        f"<b><code>{unique_key}</code></b>"
+        "<b>Key</b>\n"
+        f"<code>{unique_key}</code>"
     )
 
     await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
@@ -977,9 +970,8 @@ async def user_redeem_entry(client, message):
 
     text = (
         "⌈ 🎁 ʀᴇᴅᴇᴇᴍ ⌋\n\n"
-        "━━━━━━━━━━━━━━\n\n"
-        "<b>Redeem Code</b>\n\n"
-        "Please enter your distribution key below."
+        "<b>🎟 Claim Rewards</b>\n"
+        "<i>Send your distribution key below.</i>"
     )
     await message.reply(text, parse_mode=ParseMode.HTML)
 
@@ -1114,8 +1106,7 @@ async def user_redeem_key_interceptor(client, message):
 
     text = (
         "⌈ 🎁 ʀᴇᴅᴇᴇᴍᴇᴅ ⌋\n\n"
-        "━━━━━━━━━━━━━━\n\n"
-        "<b>✅ Rewards Added</b>\n\n"
+        "<b>✅ Rewards Added</b>\n"
         + "\n".join(notify_parts)
     )
     await message.reply(text, parse_mode=ParseMode.HTML)

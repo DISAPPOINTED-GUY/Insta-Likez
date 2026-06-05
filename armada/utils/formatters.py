@@ -39,20 +39,14 @@ def format_global_stats(data) -> str:
 		[
 			"⌈ ⚡ ᴀʀᴍᴀᴅᴀ sʏsᴛᴇᴍ sᴛᴀᴛs ⌋",
 			"",
-			"━━━━━━━━━━━━━━",
-			"",
-			f"👤 Total Users: {_as_int(data.get('total_users', 0)):,}",
-			f"⚡ Active Users: {_as_int(data.get('active_users', 0)):,}",
-			"",
-			"━━━━━━━━━━━━━━",
-			"",
-			f"🧹 Deleted Users: {_as_int(data.get('deleted_users', 0)):,}",
-			f"📭 Unreachable Users: {_as_int(data.get('unreachable_users', 0)):,}",
+			"<b>👥 Users</b>",
+			f"Total: <b>{_as_int(data.get('total_users', 0)):,}</b>  Active: <b>{_as_int(data.get('active_users', 0)):,}</b>",
+			f"Deleted: <b>{_as_int(data.get('deleted_users', 0)):,}</b>  Unreachable: <b>{_as_int(data.get('unreachable_users', 0)):,}</b>",
 			"",
 			"━━━━━━━━━━━━━━",
 			"",
-			f"📈 Broadcast Health: {float(data.get('broadcast_health', 0.0) or 0.0):.2f}%",
-			f"🕒 Last Cleanup: {_format_ist_datetime(data.get('last_cleanup_at'))}",
+			f"<b>📡 Broadcast Health:</b> <b>{float(data.get('broadcast_health', 0.0) or 0.0):.2f}%</b>",
+			f"<b>🕒 Last Cleanup:</b> {_format_ist_datetime(data.get('last_cleanup_at'))}",
 		]
 	)
 
@@ -66,14 +60,14 @@ def format_total_bot_stats(data) -> str:
 	bonus_claims = _as_int(data.get("bonus_claims", 0))
 	return (
 		"⌈ 📊 sᴛᴀᴛs ⌋\n\n"
+		"<b>👥 Community</b>\n"
+		f"Users: <b>{total_users:,}</b>  Referrals: <b>{total_referrals:,}</b>\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		f"<b>👥 Users:</b> {total_users:,}\n"
-		f"<b>👥 Referrals:</b> {total_referrals:,}\n\n"
+		"<b>📊 Distribution</b>\n"
+		f"❤️ Likes: <b>{hearts_distributed:,}</b>\n"
+		f"👀 Views: <b>{eyes_distributed:,}</b>\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		f"<b>❤️ Likes:</b> {hearts_distributed:,}\n"
-		f"<b>👀 Views:</b> {eyes_distributed:,}\n\n"
-		"━━━━━━━━━━━━━━\n\n"
-		f"<b>🎲 Bonus Claims:</b> {bonus_claims:,}"
+		f"<b>🎲 Daily Bonus Claims:</b> <b>{bonus_claims:,}</b>"
 	)
 
 
@@ -88,31 +82,27 @@ def format_user_stats_panel(data) -> str:
 	bonus_claims = _as_int(data.get("bonus_claims", 0))
 	total_withdrawals = _as_int(data.get("total_withdrawals", 0))
 	conversion_rate = data.get("conversion_rate", 0.0)
-	
+
 	uptime = _as_int(data.get("uptime", 0))
 	uptime_days = uptime // 86400
 	return "\n".join(
 		[
 			"⌈ ⚙️ ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋",
 			"",
-			"━━━━━━━━━━━━━━",
-			"",
-			f"<b>👥 Users:</b> {total_users:,}",
-			f"<b>🧍 Normal:</b> {normal_users:,}",
-			f"<b>⚡ Active:</b> {active_users:,}",
-			f"<b>👥 Referrals:</b> {total_referrals:,}",
+			"<b>👥 Community</b>",
+			f"Total: <b>{total_users:,}</b>  Normal: <b>{normal_users:,}</b>  Active: <b>{active_users:,}</b>",
+			f"Referrals: <b>{total_referrals:,}</b>",
 			"",
 			"━━━━━━━━━━━━━━",
 			"",
-			f"<b>❤️ Likes:</b> {hearts_distributed:,}",
-			f"<b>👀 Views:</b> {eyes_distributed:,}",
-			f"<b>🎲 Bonus Claims:</b> {bonus_claims:,}",
-			f"<b>💸 Withdrawals:</b> {total_withdrawals:,}",
+			"<b>📊 Distribution</b>",
+			f"❤️ Likes: <b>{hearts_distributed:,}</b>",
+			f"👀 Views: <b>{eyes_distributed:,}</b>",
+			f"🎲 Bonus Claims: <b>{bonus_claims:,}</b>  💸 Withdrawals: <b>{total_withdrawals:,}</b>",
 			"",
 			"━━━━━━━━━━━━━━",
 			"",
-			f"<b>📈 Conversion:</b> {conversion_rate}%",
-			f"<b>🕒 Uptime:</b> {uptime_days} Days",
+			f"<b>📈 Conversion:</b> {conversion_rate}%  <b>🕒 Uptime:</b> {uptime_days}d",
 		]
 	)
 

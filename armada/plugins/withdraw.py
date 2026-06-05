@@ -134,9 +134,8 @@ async def withdraw_asset_callback(client, callback_query):
 
     text = (
         "⌈ 💸 ᴏʀᴅᴇʀ sᴇᴛᴜᴘ ⌋\n\n"
-        "━━━━━━━━━━━━━━\n\n"
-        "<b>🎯 Link Target</b>\n\n"
-        "Please paste your Instagram post link below."
+        "<b>🎯 Link Target</b>\n"
+        "<i>Paste your Instagram post link below.</i>"
     )
     await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
     await callback_query.answer()
@@ -222,10 +221,9 @@ async def handle_withdraw_link(client, message, state_doc):
 
     text = (
         "⌈ 💸 ᴏʀᴅᴇʀ sᴇᴛᴜᴘ ⌋\n\n"
-        "━━━━━━━━━━━━━━\n\n"
-        "<b>📈 Quantity Selection</b>\n\n"
-        f"Available {label}: {balance}\n\n"
-        "Please enter the quantity to withdraw."
+        "<b>📈 Quantity Selection</b>\n"
+        f"{emoji} Available {label}: <b>{balance}</b>\n\n"
+        "<i>Enter the quantity to withdraw.</i>"
     )
     await message.reply(text, parse_mode=ParseMode.HTML)
 
@@ -315,15 +313,13 @@ async def handle_withdraw_quantity(client, message, state_doc):
 
     text = (
         "⌈ 💸 ʀᴇᴠɪᴇᴡ ᴏʀᴅᴇʀ ⌋\n\n"
+        "<b>📦 Order Details</b>\n"
+        f"{type_label}  <b>{quantity:,}</b>\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "<b>📦 Order Details</b>\n\n"
-        f"Type          {type_label}\n"
-        f"Quantity      {quantity}\n\n"
+        "<b>🎯 Target</b>\n"
+        f"<code>{link}</code>\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "<b>🎯 Target Details</b>\n\n"
-        f"Link          <code>{link}</code>\n\n"
-        "━━━━━━━━━━━━━━\n\n"
-        "Review before continuing."
+        "<i>Review before confirming.</i>"
     )
 
     markup = InlineKeyboardMarkup([
@@ -487,9 +483,10 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
         type_label = "❤️ Likes" if withdraw_type == "likes" else "👀 Views"
         text = (
             "⌈ 💸 ᴏʀᴅᴇʀ sᴜʙᴍɪᴛᴛᴇᴅ ⌋\n\n"
+            "<b>✅ Campaign Activated</b>\n"
+            f"{type_label}  <b>{quantity:,}</b>\n\n"
             "━━━━━━━━━━━━━━\n\n"
-            "<b>✅ Campaign Activated</b>\n\n"
-            f"Campaign ID   <b>{order_id}</b>"
+            f"Campaign ID: <code>{order_id}</code>"
         )
         await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
         await callback_query.answer("Order successfully placed!")
@@ -510,12 +507,11 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
         )
 
         text = (
-            "⌈ 🚫 ᴏʀᴅᴇʀ ғᴀɪʟᴇᴅ ⌋\n\n"
+            "⌈ 💸 ᴏʀᴅᴇʀ ғᴀɪʟᴇᴅ ⌋\n\n"
+            "<b>🚫 Order Rejected</b>\n"
+            f"<i>{explicit_error}</i>\n\n"
             "━━━━━━━━━━━━━━\n\n"
-            "<b>Reason</b>\n"
-            f"{explicit_error}\n\n"
-            "━━━━━━━━━━━━━━\n\n"
-            "Your balance has been refunded."
+            "✅ Your balance has been <b>refunded</b>."
         )
         await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
         await callback_query.answer("Order rejected. Refunded.", show_alert=True)
