@@ -60,9 +60,21 @@ async def verify_force_sub_callback(client, query) -> None:
 
 	from armada.utils.keyboards import get_persistent_keyboard
 	from armada.utils.auth import is_emperor
+	from pyrogram.enums import ParseMode
+
+	text = (
+		"⌈ ⚡ ɪɴsᴛᴀ-ʟɪᴋᴇᴢ ⌋\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"Welcome to Insta-Likez.\n\n"
+		"Earn Likes and Views through referrals, daily rewards, and platform activity.\n\n"
+		"Withdraw Likes and Views once you reach the required milestones.\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"🎯 <b>Choose an option below to continue.</b>"
+	)
 
 	await client.send_message(
 		user_id,
-		"Welcome to Insta-Likez!\nUse the buttons below to navigate.",
+		text,
+		parse_mode=ParseMode.HTML,
 		reply_markup=get_persistent_keyboard(await is_emperor(user_id))
 	)

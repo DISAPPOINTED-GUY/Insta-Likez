@@ -19,6 +19,7 @@ from armada.database.users import get_user
 from armada.utils.force_sub import check_force_sub, send_force_sub_prompt
 from armada.utils.access_gate import enforce_access
 from armada.utils.panel_client import PanelClient
+from armada.utils.formatters import _format_ist_datetime
 
 # URL Validation Regex
 URL_REGEX = re.compile(
@@ -132,9 +133,10 @@ async def withdraw_asset_callback(client, callback_query):
     )
 
     text = (
-        f"⌈ {emoji} {label.upper()} ⌋\n\n"
+        "⌈ 💸 ᴏʀᴅᴇʀ sᴇᴛᴜᴘ ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "Paste your post link."
+        "<b>🎯 Link Target</b>\n\n"
+        "Please paste your Instagram post link below."
     )
     await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
     await callback_query.answer()
@@ -186,9 +188,10 @@ async def handle_withdraw_link(client, message, state_doc):
 
     if not is_valid_url(link):
         text = (
-            "⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋\n\n"
+            "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ʟɪɴᴋ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
-            "⚠️ Invalid URL. Please paste a valid link."
+            "The link you provided is not a valid URL.\n"
+            "Please try again with a valid link."
         )
         await message.reply(text, parse_mode=ParseMode.HTML)
         return
@@ -218,10 +221,11 @@ async def handle_withdraw_link(client, message, state_doc):
         emoji = "👀"
 
     text = (
-        f"⌈ {emoji} {label.upper()} ⌋\n\n"
+        "⌈ 💸 ᴏʀᴅᴇʀ sᴇᴛᴜᴘ ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
+        "<b>📈 Quantity Selection</b>\n\n"
         f"Available {label}: {balance}\n\n"
-        "Enter quantity."
+        "Please enter the quantity to withdraw."
     )
     await message.reply(text, parse_mode=ParseMode.HTML)
 
@@ -258,7 +262,7 @@ async def handle_withdraw_quantity(client, message, state_doc):
         text = (
             "⌈ 🚫 ɪɴsᴜғғɪᴄɪᴇɴᴛ ʙᴀʟᴀɴᴄᴇ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
-            f"Quantity exceeds your available balance ({balance})."
+            f"The requested quantity exceeds your available balance of {balance}."
         )
         await message.reply(text, parse_mode=ParseMode.HTML)
         return
@@ -280,7 +284,7 @@ async def handle_withdraw_quantity(client, message, state_doc):
         text = (
             "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
-            f"Quantity is below the minimum required ({min_allowed})."
+            f"Quantity is below the minimum required amount of {min_allowed}."
         )
         await message.reply(text, parse_mode=ParseMode.HTML)
         return
@@ -289,7 +293,7 @@ async def handle_withdraw_quantity(client, message, state_doc):
         text = (
             "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
-            f"Quantity exceeds the maximum service limit ({smm_max})."
+            f"Quantity exceeds the maximum service limit of {smm_max}."
         )
         await message.reply(text, parse_mode=ParseMode.HTML)
         return
@@ -310,14 +314,14 @@ async def handle_withdraw_quantity(client, message, state_doc):
     link = state_doc["withdraw_link"]
 
     text = (
-        "⌈ 💸 ᴄᴏɴғɪʀᴍ ᴏʀᴅᴇʀ ⌋\n\n"
+        "⌈ 💸 ʀᴇᴠɪᴇᴡ ᴏʀᴅᴇʀ ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "📦 Order\n"
+        "<b>📦 Order Details</b>\n\n"
         f"Type          {type_label}\n"
         f"Quantity      {quantity}\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "🎯 Target\n"
-        f"Link          {link}\n\n"
+        "<b>🎯 Target Details</b>\n\n"
+        f"Link          <code>{link}</code>\n\n"
         "━━━━━━━━━━━━━━\n\n"
         "Review before continuing."
     )
@@ -358,7 +362,7 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
             pass
 
         text = (
-            "⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋\n\n"
+            "⌈ 💸 ᴏʀᴅᴇʀ sᴇᴛᴜᴘ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
             "Order cancelled."
         )
@@ -443,7 +447,7 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
         logger.exception("Exception occurred while communicating with SMM panel")
 
     now = datetime.now(timezone.utc)
-    time_str = now.strftime("%Y-%m-%d %H:%M UTC")
+    time_str = _format_ist_datetime(now)
 
     # Clear state in all ending branches
     await async_user_state_collection.delete_one({"user_id": user_id})
@@ -482,12 +486,10 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
 
         type_label = "❤️ Likes" if withdraw_type == "likes" else "👀 Views"
         text = (
-            "⌈ ✅ ᴄᴏᴍᴘʟᴇᴛᴇ ⌋\n\n"
+            "⌈ 💸 ᴏʀᴅᴇʀ sᴜʙᴍɪᴛᴛᴇᴅ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
-            "Order has been successfully placed.\n\n"
-            "━━━━━━━━━━━━━━\n\n"
-            "Reference\n"
-            f"<code>{order_id}</code>"
+            "<b>✅ Campaign Activated</b>\n\n"
+            f"Campaign ID   <b>{order_id}</b>"
         )
         await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
         await callback_query.answer("Order successfully placed!")
@@ -508,9 +510,9 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
         )
 
         text = (
-            "⌈ ❌ ᴏᴘᴇʀᴀᴛɪᴏɴ ғᴀɪʟᴇᴅ ⌋\n\n"
+            "⌈ 🚫 ᴏʀᴅᴇʀ ғᴀɪʟᴇᴅ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
-            "Reason\n"
+            "<b>Reason</b>\n"
             f"{explicit_error}\n\n"
             "━━━━━━━━━━━━━━\n\n"
             "Your balance has been refunded."
@@ -540,17 +542,17 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
 
         type_label = "❤️ Likes" if withdraw_type == "likes" else "👀 Views"
         text = (
-            "⌈ ⚠️ ᴠᴇʀɪғɪᴄᴀᴛɪᴏɴ ʀᴇqᴜɪʀᴇᴅ ⌋\n\n"
+            "⌈ ⚠️ ʜᴇʟᴅ ғᴏʀ ʀᴇᴠɪᴇᴡ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
             "We were unable to verify your order status immediately due to a network delay.\n"
             "The transaction is being held for verification.\n\n"
             "━━━━━━━━━━━━━━\n\n"
-            "📦 Order\n"
+            "<b>📦 Order Details</b>\n\n"
             f"Type          {type_label}\n"
             f"Quantity      {quantity}\n"
-            f"Link          {link}\n\n"
+            f"Link          <code>{link}</code>\n\n"
             "━━━━━━━━━━━━━━\n\n"
-            "Status        Verification Required"
+            "<b>Status</b>        Verification Required"
         )
         await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
         await callback_query.answer("Order pending verification.", show_alert=True)
@@ -581,16 +583,16 @@ async def send_proof_log(client, user, withdraw_type, quantity, link, order_id, 
                 "━━━━━━━━━━━━━━\n\n"
                 f"{username_line}\n\n"
                 "━━━━━━━━━━━━━━\n\n"
-                "📦 Order\n"
+                "<b>📦 Order Details</b>\n\n"
                 f"Type          {type_line}\n"
                 f"Quantity      {quantity}\n"
-                f"Link          {link}\n"
-                f"ID            {order_id}\n\n"
+                f"Link          <code>{link}</code>\n"
+                f"ID            <b>{order_id}</b>\n\n"
                 "━━━━━━━━━━━━━━\n\n"
-                "📊 Status\n"
+                "<b>📊 Status</b>\n"
                 f"{status}\n\n"
                 "━━━━━━━━━━━━━━\n\n"
-                f"🕒 {time_str}"
+                f"🕒 <code>{time_str}</code>"
             )
             await client.send_message(target, proof_text, parse_mode=ParseMode.HTML)
             logger.info("Proof log sent successfully to channel: %s", target)

@@ -66,7 +66,7 @@ async def stats_command(client, message):
     await message.reply(
         "⌈ 📊 ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "Select a category.",
+        "<b>Select a category.</b>",
         parse_mode=ParseMode.HTML,
         reply_markup=get_emperor_stats_markup(),
     )
@@ -114,7 +114,7 @@ async def stats_menu_callback(client, callback_query):
         await callback_query.message.edit_text(
             "⌈ 📊 ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
-            "Select a category.",
+            "<b>Select a category.</b>",
             parse_mode=ParseMode.HTML,
             reply_markup=get_emperor_stats_markup(),
         )
@@ -140,17 +140,17 @@ async def stats_bot_callback(client, callback_query):
     text = (
         "⌈ 🤖 ʙᴏᴛ ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "👥 Community Overview\n\n"
+        "<b>📊 Community Stats</b>\n\n"
         f"👥 Users          {data.get('total_users_count', 0):,}\n"
         f"👥 Referrals      {data.get('total_referrals', 0):,}\n"
         f"🎲 Bonus Claims   {data.get('bonus_claims', 0):,}\n"
         f"📦 Orders         {total_orders:,}\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "💰 Economy\n\n"
+        "<b>📊 Platform Stats</b>\n\n"
         f"❤️ Likes Distributed   {data.get('hearts_distributed', 0):,}\n"
         f"👀 Views Distributed   {data.get('eyes_distributed', 0):,}\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "📈 Activity\n\n"
+        "<b>📈 Activity</b>\n\n"
         f"📈 Conversion Rate     {conversion_rate}%\n"
     )
 
@@ -248,21 +248,25 @@ async def stats_panel_callback(client, callback_query):
 
     if api_available:
         currency = balance_res.get("currency", "$")
-        if currency == "USD":
-            currency = "$"
-        elif currency == "INR":
-            currency = "₹"
         balance_val = balance_res.get("balance", "0.00")
+        try:
+            val_float = float(balance_val)
+            if currency == "USD" or currency == "$":
+                val_float = val_float * 83.0
+            balance_val = f"{val_float:.2f}"
+        except (ValueError, TypeError):
+            pass
+        currency = "₹"
 
         text_lines.append(
-            "💰 Panel Balance\n\n"
+            "<b>⚡ Panel Status</b>\n\n"
             f"💰 Balance        {currency}{balance_val}\n\n"
             "━━━━━━━━━━━━━━\n\n"
         )
 
         # Likes Service Section
         if likes_service_id:
-            text_lines.append("❤️ Likes Service\n\n")
+            text_lines.append("<b>❤️ Likes Service</b>\n\n")
             if hearts_service:
                 text_lines.append(
                     f"🆔 ID             {likes_service_id}\n"
@@ -279,7 +283,7 @@ async def stats_panel_callback(client, callback_query):
 
         # Views Service Section
         if views_service_id:
-            text_lines.append("👀 Views Service\n\n")
+            text_lines.append("<b>👀 Views Service</b>\n\n")
             if eyes_service:
                 text_lines.append(
                     f"🆔 ID             {views_service_id}\n"
@@ -295,14 +299,14 @@ async def stats_panel_callback(client, callback_query):
             text_lines.append("━━━━━━━━━━━━━━\n\n")
     else:
         text_lines.append(
-            "⚠️ Panel API\n\n"
+            "<b>⚠️ Panel API</b>\n\n"
             "API Status        Unavailable\n\n"
             "━━━━━━━━━━━━━━\n\n"
         )
 
     # Local Orders Section
     text_lines.append(
-        "📦 Local Orders\n\n"
+        "<b>📦 Orders</b>\n\n"
         f"⏳ Pending        {pending}\n"
         f"⚙️ Processing     {processing}\n"
         f"✅ Completed      {completed}\n"
@@ -312,7 +316,7 @@ async def stats_panel_callback(client, callback_query):
 
     # Liability Section
     text_lines.append(
-        "📈 Outstanding Liability\n\n"
+        "<b>📈 Total User Balances</b>\n\n"
         f"❤️ Likes          {total_hearts_balance:,}\n"
         f"👀 Views          {total_eyes_balance:,}"
     )

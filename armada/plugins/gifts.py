@@ -52,7 +52,7 @@ async def emperor_gifts_menu(client, callback_query):
     text = (
         "⌈ 🎁 ɢɪғᴛs ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "Select Distribution Method."
+        "<b>Select Distribution Method.</b>"
     )
 
     markup = InlineKeyboardMarkup([
@@ -82,7 +82,7 @@ async def gift_command_handler(client, message):
     text = (
         "⌈ 🎁 ɢɪғᴛs ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "Select Distribution Method."
+        "<b>Select Distribution Method.</b>"
     )
 
     markup = InlineKeyboardMarkup([
@@ -128,7 +128,8 @@ async def gift_targeted_start(client, callback_query):
     text = (
         "⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "Enter User ID."
+        "<b>Recipient Selection</b>\n\n"
+        "Please enter the target User ID."
     )
     await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
     await callback_query.answer()
@@ -161,7 +162,8 @@ async def gift_giveaway_start(client, callback_query):
     text = (
         "⌈ 🎉 ɢɪᴠᴇᴀᴡᴀʏ ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "Select Asset."
+        "<b>Asset Selection</b>\n\n"
+        "Select the asset type for the giveaway."
     )
 
     markup = InlineKeyboardMarkup([
@@ -269,8 +271,9 @@ async def handle_targeted_recipient(client, message, state_doc):
     text = (
         "⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        f"Recipient: <code>{recipient_id}</code>\n\n"
-        "Select Asset."
+        "<b>Asset Selection</b>\n\n"
+        f"Recipient ID  <code>{recipient_id}</code>\n\n"
+        "Select the asset type to distribute."
     )
 
     markup = InlineKeyboardMarkup([
@@ -322,7 +325,8 @@ async def gift_targeted_asset_callback(client, callback_query):
         text = (
             "⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
-            "Enter Likes amount."
+            "<b>Quantity Selection</b>\n\n"
+            "Please enter the Likes amount to distribute."
         )
     else:
         await async_user_state_collection.update_one(
@@ -339,7 +343,8 @@ async def gift_targeted_asset_callback(client, callback_query):
         text = (
             "⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
-            f"Enter {label} amount."
+            "<b>Quantity Selection</b>\n\n"
+            f"Please enter the amount of {label} to distribute."
         )
 
     await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
@@ -443,7 +448,8 @@ async def handle_targeted_hearts_amount(client, message, state_doc):
     text = (
         "⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "Enter Views amount."
+        "<b>Quantity Selection</b>\n\n"
+        "Please enter the Views amount to distribute."
     )
     await message.reply(text, parse_mode=ParseMode.HTML)
 
@@ -499,10 +505,10 @@ async def show_targeted_confirmation(message, recipient, type_label, amt_label):
     text = (
         "⌈ 🎁 ᴄᴏɴғɪʀᴍ ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "🎯 Targeted Distribution\n\n"
-        f"👤 Recipient      <code>{recipient}</code>\n"
-        f"📦 Asset          {type_label}\n"
-        f"💰 Amount         {amt_label}\n\n"
+        "<b>🎯 Targeted Distribution</b>\n\n"
+        f"Recipient      <code>{recipient}</code>\n"
+        f"Asset          {type_label}\n"
+        f"Amount         {amt_label}\n\n"
         "━━━━━━━━━━━━━━\n\n"
         "Confirm distribution details."
     )
@@ -584,8 +590,8 @@ async def gift_targeted_confirm(client, callback_query):
     notify_text = (
         "⌈ 🎁 ʀᴇᴄᴇɪᴠᴇᴅ ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "A reward has been added to your account.\n\n"
-        "━━━━━━━━━━━━━━\n\n"
+        "<b>🎁 Creator Reward</b>\n\n"
+        "A reward has been added to your account:\n\n"
         + "\n".join(notify_parts)
     )
 
@@ -598,12 +604,12 @@ async def gift_targeted_confirm(client, callback_query):
     await async_user_state_collection.delete_one({"user_id": user_id})
 
     text = (
-        "⌈ ✅ ᴄᴏᴍᴘʟᴇᴛᴇ ⌋\n\n"
+        "⌈ 🎁 ɢɪғᴛ sᴇɴᴛ ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        f"Successfully sent rewards to recipient.\n\n"
+        "<b>✅ Distribution Completed</b>\n\n"
+        "Successfully sent rewards to user.\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "Reference\n"
-        f"<code>{recipient_id}</code>"
+        f"Recipient ID  <b>{recipient_id}</b>"
     )
     await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
     await callback_query.answer("Gift distributed successfully!")
@@ -662,7 +668,8 @@ async def gift_giveaway_asset_callback(client, callback_query):
         text = (
             "⌈ 🎉 ɢɪᴠᴇᴀᴡᴀʏ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
-            "Enter Likes amount."
+            "<b>Quantity Selection</b>\n\n"
+            "Please enter the giveaway Likes amount."
         )
     else:
         await async_user_state_collection.update_one(
@@ -679,7 +686,8 @@ async def gift_giveaway_asset_callback(client, callback_query):
         text = (
             "⌈ 🎉 ɢɪᴠᴇᴀᴡᴀʏ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
-            f"Enter {label} amount."
+            "<b>Quantity Selection</b>\n\n"
+            f"Please enter the giveaway {label} amount."
         )
 
     await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
@@ -782,7 +790,8 @@ async def handle_giveaway_hearts_amount(client, message, state_doc):
     text = (
         "⌈ 🎉 ɢɪᴠᴇᴀᴡᴀʏ ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "Enter Views amount."
+        "<b>Quantity Selection</b>\n\n"
+        "Please enter the giveaway Views amount."
     )
     await message.reply(text, parse_mode=ParseMode.HTML)
 
@@ -812,7 +821,7 @@ async def handle_giveaway_eyes_amount(client, message, state_doc):
 
     if amount > MAX_GIVEAWAY_EYES:
         text = (
-            "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇ─ ⌋\n\n"
+            "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
             f"Views exceeds maximum configured cap of {MAX_GIVEAWAY_EYES:,}."
         )
@@ -837,9 +846,9 @@ async def show_giveaway_confirmation(message, type_label, amt_label):
     text = (
         "⌈ 🎁 ᴄᴏɴғɪʀᴍ ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "🎉 Giveaway Creation\n\n"
-        f"📦 Asset          {type_label}\n"
-        f"💰 Amount         {amt_label}\n\n"
+        "<b>🎉 Giveaway Creation</b>\n\n"
+        f"Asset          {type_label}\n"
+        f"Amount         {amt_label}\n\n"
         "━━━━━━━━━━━━━━\n\n"
         "Confirm giveaway creation."
     )
@@ -910,13 +919,13 @@ async def gift_giveaway_confirm(client, callback_query):
 
     text = (
         "⌈ 🎉 ɢɪᴠᴇᴀᴡᴀʏ ⌋\n\n"
-        "Distribution Key Created.\n\n"
         "━━━━━━━━━━━━━━\n\n"
+        "<b>✅ Distribution Key Created</b>\n\n"
         f"❤️ Likes: {hearts_qty:,}\n"
         f"👀 Views: {eyes_qty:,}\n\n"
         "━━━━━━━━━━━━━━\n\n"
         "Key\n"
-        f"<code>{unique_key}</code>"
+        f"<b><code>{unique_key}</code></b>"
     )
 
     await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
@@ -969,7 +978,8 @@ async def user_redeem_entry(client, message):
     text = (
         "⌈ 🎁 ʀᴇᴅᴇᴇᴍ ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "Enter a distribution key."
+        "<b>Redeem Code</b>\n\n"
+        "Please enter your distribution key below."
     )
     await message.reply(text, parse_mode=ParseMode.HTML)
 
@@ -1105,7 +1115,7 @@ async def user_redeem_key_interceptor(client, message):
     text = (
         "⌈ 🎁 ʀᴇᴅᴇᴇᴍᴇᴅ ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "Rewards Added\n\n"
+        "<b>✅ Rewards Added</b>\n\n"
         + "\n".join(notify_parts)
     )
     await message.reply(text, parse_mode=ParseMode.HTML)

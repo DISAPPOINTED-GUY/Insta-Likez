@@ -99,7 +99,17 @@ async def start_command(client, message):
 	except Exception:
 		logger.exception("Failed to finalize pending referral referred=%s", user_id)
 
-	await message.reply("Welcome to Insta-Likez!\nUse the buttons below to navigate.", reply_markup=get_persistent_keyboard(await is_emperor(user_id)))
+	from pyrogram.enums import ParseMode
+	text = (
+		"⌈ ⚡ ɪɴsᴛᴀ-ʟɪᴋᴇᴢ ⌋\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"Welcome to Insta-Likez.\n\n"
+		"Earn Likes and Views through referrals, daily rewards, and platform activity.\n\n"
+		"Withdraw Likes and Views once you reach the required milestones.\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"🎯 <b>Choose an option below to continue.</b>"
+	)
+	await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=get_persistent_keyboard(await is_emperor(user_id)))
 
 
 

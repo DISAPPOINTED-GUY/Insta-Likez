@@ -67,13 +67,16 @@ def format_total_bot_stats(data) -> str:
 	return (
 		"⌈ 📊 sᴛᴀᴛs ⌋\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"👥 Users        " + f"{total_users:,}\n"
-		"👥 Referrals    " + f"{total_referrals:,}\n\n"
+		"<b>👥 Referral Activity</b>\n\n"
+		f"👥 Users          {total_users:,}\n"
+		f"👥 Referrals      {total_referrals:,}\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"❤️ Likes        " + f"{hearts_distributed:,}\n"
-		"👀 Views        " + f"{eyes_distributed:,}\n\n"
+		"<b>📊 Platform Overview</b>\n\n"
+		f"❤️ Likes          {hearts_distributed:,}\n"
+		f"👀 Views          {eyes_distributed:,}\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"🎲 Bonus Claims " + f"{bonus_claims:,}"
+		"<b>🎲 Daily Roll Activity</b>\n\n"
+		f"🎲 Bonus Claims   {bonus_claims:,}"
 	)
 
 
@@ -97,6 +100,8 @@ def format_user_stats_panel(data) -> str:
 			"",
 			"━━━━━━━━━━━━━━",
 			"",
+			"<b>👥 Community Overview</b>",
+			"",
 			f"👥 Total Users   : {total_users:,}",
 			f"🧍 Normal Users  : {normal_users:,}",
 			f"⚡ Active Users  : {active_users:,}",
@@ -104,12 +109,16 @@ def format_user_stats_panel(data) -> str:
 			"",
 			"━━━━━━━━━━━━━━",
 			"",
+			"<b>📊 Economy Overview</b>",
+			"",
 			f"❤️ Likes         : {hearts_distributed:,}",
 			f"👀 Views         : {eyes_distributed:,}",
 			f"🎲 Bonus Claims  : {bonus_claims:,}",
 			f"💸 Withdrawals   : {total_withdrawals:,}",
 			"",
 			"━━━━━━━━━━━━━━",
+			"",
+			"<b>📈 Performance</b>",
 			"",
 			f"📈 Conversion    : {conversion_rate}%",
 			f"🕒 Uptime        : {uptime_days} Days",

@@ -43,12 +43,12 @@ async def nav_balance(client, message):
 	text = (
 		"⌈ 💰 ʙᴀʟᴀɴᴄᴇ ⌋\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"🪪 Account\n\n"
+		"<b>💰 Current Balance</b>\n\n"
 		f"❤️ Likes      {hearts:,}\n"
 		f"👀 Views      {eyes:,}\n\n"
 		f"🏅 Tier       {tier}\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"📈 Progress\n\n"
+		"<b>🎯 Withdrawal Progress</b>\n\n"
 		f"❤️ Likes      {hearts:,} / {req_hearts:,}\n"
 		f"👀 Views      {eyes:,} / {req_eyes:,}"
 	)
@@ -86,16 +86,16 @@ async def nav_referrals(client, message):
 	text = (
 		"⌈ 👥 ʀᴇғᴇʀʀᴀʟs ⌋\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"📈 Performance\n\n"
+		"<b>👥 Referral Activity</b>\n\n"
 		f"👥 Referrals      {referrals:,}\n"
 		f"❤️ Likes Earned   {hearts_earned:,}\n"
 		f"👀 Views Earned   {eyes_earned:,}\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"🎁 Current Reward\n\n"
+		"<b>🎁 Current Reward</b>\n\n"
 		f"❤️ +{hearts_reward:,} Likes\n"
 		f"👀 +{eyes_reward:,} Views\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"🔗 Referral Link\n\n"
+		"<b>🔗 Referral Link</b>\n\n"
 		f"<code>{referral_link}</code>"
 	)
 	await message.reply(text, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
