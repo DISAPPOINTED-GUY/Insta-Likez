@@ -35,9 +35,6 @@ def get_emperor_dashboard_keyboard() -> InlineKeyboardMarkup:
 			[InlineKeyboardButton("🛡️ Force Sub Manager", callback_data="emperor:force_sub_main")],
 			[InlineKeyboardButton("📢 Broadcast", callback_data="emperor:broadcast")],
 			[InlineKeyboardButton("⌈ 🎁 ɢɪғᴛs ⌋", callback_data="emperor:gifts")],
-			[InlineKeyboardButton("📈 Analytics", callback_data="emperor:analytics")],
-			[InlineKeyboardButton("🧾 Ledger", callback_data="emperor:ledger")],
-			[InlineKeyboardButton("⚙️ Settings", callback_data="emperor:settings")],
 			[InlineKeyboardButton("❌ Close", callback_data="close")],
 		]
 	)

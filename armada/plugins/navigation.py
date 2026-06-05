@@ -242,21 +242,20 @@ async def nav_stats(client, message):
 	user_id = int(user.id)
 	
 	if await is_emperor(user_id):
-		data = await get_emperor_stats()
-		uptime_days = data["uptime"] // 86400
-		text = (
-			"⌈ ⚙️ ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋\n\n"
-			f"👥 Total Users   : {data['total_users']:,}\n"
-			f"🧍 Normal Users  : {data['normal_users']:,}\n"
-			f"⚡ Active Users  : {data['active_users']:,}\n\n"
-			f"👥 Referrals     : {data['total_referrals']:,}\n\n"
-			f"❤️ Distributed   : {data['hearts_distributed']:,}\n"
-			f"👀 Distributed   : {data['eyes_distributed']:,}\n\n"
-			f"🎲 Bonus Claims  : {data['bonus_claims']:,}\n"
-			f"💸 Withdrawals   : {data['total_withdrawals']:,}\n\n"
-			"━━━━━━━━━━━━━━\n\n"
-			f"📈 Conversion    : {data['conversion_rate']}%\n"
-			f"🕒 Uptime        : {uptime_days} Days"
+		await message.reply(
+			"⌈ 📊 ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋\n\nSelect a category.",
+			parse_mode=ParseMode.HTML,
+			reply_markup=InlineKeyboardMarkup(
+				[
+					[
+						InlineKeyboardButton("⌈ 🤖 ʙᴏᴛ ⌋", callback_data="stats:bot"),
+						InlineKeyboardButton("⌈ ⚡ ᴘᴀɴᴇʟ ⌋", callback_data="stats:panel"),
+					],
+					[
+						InlineKeyboardButton("⌈ ❌ ᴄʟᴏsᴇ ⌋", callback_data="close")
+					]
+				]
+			),
 		)
 	else:
 		data = await get_total_bot_stats()
@@ -268,8 +267,7 @@ async def nav_stats(client, message):
 			f"👀 Distributed : {data['eyes_distributed']:,}\n\n"
 			f"🎲 Bonus Claims : {data['bonus_claims']:,}"
 		)
-	
-	await message.reply(text, parse_mode=ParseMode.HTML)
+		await message.reply(text, parse_mode=ParseMode.HTML)
 
 
 @bot.on_message(filters.private & filters.regex(r"^⌈ ⚙️ ᴇᴍᴘᴇʀᴏʀ ᴘᴀɴᴇʟ ⌋$"))
