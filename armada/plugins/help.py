@@ -26,7 +26,24 @@ async def help_command(client, message):
 	if not await enforce_access(client, message):
 		return
 	await pulse_ui(client, getattr(getattr(message, "chat", None), "id", None), 0.45)
-	await message.reply(HELP_MAIN_TEXT, reply_markup=_help_main_keyboard())
+	
+	from pyrogram.enums import ParseMode
+	from armada.utils.proofs import get_proof_channel_link
+
+	url, button_text = await get_proof_channel_link()
+	help_text = HELP_MAIN_TEXT
+	keyboard = _help_main_keyboard()
+	if url:
+		help_text += (
+			"\n\n━━━━━━━━━━━━━━\n\n"
+			"<b>📸 Proof Channel</b>\n\n"
+			"View completed withdrawals and delivery confirmations."
+		)
+		rows = list(keyboard.inline_keyboard)
+		rows.insert(0, [InlineKeyboardButton(button_text, url=url)])
+		keyboard = InlineKeyboardMarkup(rows)
+
+	await message.reply(help_text, reply_markup=keyboard, parse_mode=ParseMode.HTML)
 
 
 @bot.on_callback_query(filters.regex(r"^help:(basic|advanced|others)$"))
@@ -48,4 +65,21 @@ async def help_back_callback(client, query):
 	if not await enforce_access(client, query):
 		return
 	await query.answer()
-	await query.message.edit_text(HELP_MAIN_TEXT, reply_markup=_help_main_keyboard())
+
+	from pyrogram.enums import ParseMode
+	from armada.utils.proofs import get_proof_channel_link
+
+	url, button_text = await get_proof_channel_link()
+	help_text = HELP_MAIN_TEXT
+	keyboard = _help_main_keyboard()
+	if url:
+		help_text += (
+			"\n\n━━━━━━━━━━━━━━\n\n"
+			"<b>📸 Proof Channel</b>\n\n"
+			"View completed withdrawals and delivery confirmations."
+		)
+		rows = list(keyboard.inline_keyboard)
+		rows.insert(0, [InlineKeyboardButton(button_text, url=url)])
+		keyboard = InlineKeyboardMarkup(rows)
+
+	await query.message.edit_text(help_text, reply_markup=keyboard, parse_mode=ParseMode.HTML)

@@ -58,16 +58,20 @@ def format_total_bot_stats(data) -> str:
 	hearts_distributed = _as_int(data.get("hearts_distributed", 0))
 	eyes_distributed = _as_int(data.get("eyes_distributed", 0))
 	bonus_claims = _as_int(data.get("bonus_claims", 0))
+	total_withdrawals = _as_int(data.get("total_withdrawals", 0))
 	return (
 		"⌈ 📊 sᴛᴀᴛs ⌋\n\n"
-		"<b>👥 Community</b>\n"
-		f"Users: <b>{total_users:,}</b>  Referrals: <b>{total_referrals:,}</b>\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"<b>📊 Distribution</b>\n"
-		f"❤️ Likes: <b>{hearts_distributed:,}</b>\n"
-		f"👀 Views: <b>{eyes_distributed:,}</b>\n\n"
+		"<b>👥 Community</b>\n\n"
+		f"<b>👥 Users          {total_users:,}</b>\n"
+		f"<b>👥 Referrals      {total_referrals:,}</b>\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		f"<b>🎲 Daily Bonus Claims:</b> <b>{bonus_claims:,}</b>"
+		"<b>❤️ Withdrawals</b>\n\n"
+		f"<b>❤️ Likes          {hearts_distributed:,}</b>\n"
+		f"<b>👀 Views          {eyes_distributed:,}</b>\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"<b>📈 Activity</b>\n\n"
+		f"<b>🎲 Bonus Claims   {bonus_claims:,}</b>\n"
 	)
 
 

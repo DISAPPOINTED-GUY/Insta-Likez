@@ -104,6 +104,7 @@ async def get_total_bot_stats() -> dict:
 		"hearts_distributed": data["hearts_distributed"],
 		"eyes_distributed": data["eyes_distributed"],
 		"bonus_claims": data["bonus_claims"],
+		"total_withdrawals": data["total_withdrawals"],
 		"uptime": data["uptime"],
 	}
 

@@ -134,29 +134,32 @@ async def build_referral_message(
 	referrer_eyes: int,
 ) -> str:
 	user_doc = await get_user(int(referred_user_id))
-	display_name = "referred user"
+	display_name = "Referred User"
 	if user_doc:
 		first_name = str(user_doc.get("first_name") or "").strip()
 		last_name = str(user_doc.get("last_name") or "").strip()
-		user_name = " ".join(part for part in [first_name, last_name] if part).strip()
-		if user_name:
-			display_name = user_name
-		username = str(user_doc.get("username") or "").strip().lstrip("@")
-		if username:
-			display_name = f"@{username}"
+		full_name = " ".join(part for part in [first_name, last_name] if part).strip()
+		if full_name:
+			display_name = full_name
+		else:
+			username = str(user_doc.get("username") or "").strip().lstrip("@")
+			if username:
+				display_name = f"@{username}"
 	mention_line = f'<a href="tg://user?id={int(referred_user_id)}">{escape(display_name)}</a>'
 	return (
 		"⌈ 👥 ʀᴇғᴇʀʀᴀʟs ⌋\n\n"
-		"🎉 Referral Successful\n\n"
-		f"User: {mention_line}\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"Rewards\n\n"
-		f"❤️ +{hearts_reward}\n"
-		f"👀 +{eyes_reward}\n\n"
+		"<b>🎉 Referral Successful</b>\n\n"
+		"👤 Referred User\n\n"
+		f"{mention_line}\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"Current Balance\n\n"
-		f"❤️ {referrer_hearts}\n"
-		f"👀 {referrer_eyes}"
+		"<b>🎁 Rewards Added</b>\n\n"
+		f"❤️ Likes      <b>+{hearts_reward:,}</b>\n"
+		f"👀 Views      <b>+{eyes_reward:,}</b>\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"<b>💰 Updated Balance</b>\n\n"
+		f"❤️ Likes      <b>{referrer_hearts:,}</b>\n"
+		f"👀 Views      <b>{referrer_eyes:,}</b>"
 	)
 
 

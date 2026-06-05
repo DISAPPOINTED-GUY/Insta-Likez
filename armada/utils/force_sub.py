@@ -213,8 +213,12 @@ async def get_invite_links(client, channels: list = None) -> list:
 					# Fallback to whatever URL is in the DB
 					url = str(channel_doc.get("invite_url") or channel_doc.get("channel_link") or "").strip()
 
+		title_clean = str(title).strip()
+		if not title_clean or title_clean.lower().startswith("env"):
+			title_clean = "Channel"
+
 		if url:
-			links.append((title, url))
+			links.append((title_clean, url))
 
 	return links
 
@@ -424,31 +428,38 @@ async def send_force_sub_prompt(client, update, channels: list | None = None, te
 		links = await get_invite_links(client, prompt_channels)
 		count = len(prompt_channels)
 
-		# Build channel list from live-fetched titles (not raw DB names)
+		# Build channel list from live-fetched titles (not raw DB names or env placeholders)
+		real_titles = []
 		if links:
-			missing_lines = "\n".join(
-				f"📢 {title}"
-				for title, url in links
-			)
+			for title, url in links:
+				title_clean = str(title).strip()
+				if title_clean and not title_clean.lower().startswith("env") and title_clean.lower() != "channel":
+					real_titles.append(f"📢 {title_clean}")
 		else:
 			channel_names = {
-				int(doc.get("channel_id")): str(doc.get("title") or doc.get("channel_title") or "Required Channel")
+				int(doc.get("channel_id")): str(doc.get("title") or doc.get("channel_title") or "").strip()
 				for doc in registry
 			}
-			missing_lines = "\n".join(
-				f"📢 {channel_names.get(int(channel_id), 'Required Channel')}"
-				for channel_id in prompt_channels
-			)
+			for channel_id in prompt_channels:
+				title = channel_names.get(int(channel_id), "")
+				if title and not title.lower().startswith("env") and title.lower() != "channel":
+					real_titles.append(f"📢 {title}")
+
+		missing_lines = "\n".join(real_titles)
 
 		if text is None:
-			text = (
-				"⌈ 📲 ᴊᴏɪɴ ʀᴇʀᴚqɪʀᴇᴅ ⌋\n\n"
-				"<b>🚀 One Last Step</b>\n"
-				"Join our channel to start earning Likes and Views.\n\n"
-				f"{missing_lines}\n\n"
-				"━━━━━━━━━━━━━━\n\n"
+			text_parts = [
+				"⌈ 📲 ᴊᴏɪɴ ʀᴇǫᴜɪʀᴇᴅ ⌋\n\n",
+				"<b>🚀 One Last Step</b>\n",
+				"Join our channels to start earning Likes and Views."
+			]
+			if missing_lines:
+				text_parts.append(f"\n\n{missing_lines}")
+			text_parts.append(
+				"\n\n━━━━━━━━━━━━━━\n\n"
 				"<i>Tap the button to join, then press Verify.</i>"
 			)
+			text = "".join(text_parts)
 		buttons = [
 			[InlineKeyboardButton(f"📢 Join {title}", url=url)]
 			for title, url in links

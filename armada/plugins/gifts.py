@@ -79,6 +79,9 @@ async def gift_command_handler(client, message):
         await message.reply("🚫 Emperor access required.")
         return
 
+    from armada.utils.ui_transition import pulse_ui
+    await pulse_ui(client, message.chat.id)
+
     text = (
         "⌈ 🎁 ɢɪғᴛs ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
@@ -953,6 +956,9 @@ async def user_redeem_entry(client, message):
     user = getattr(message, "from_user", None)
     if not user:
         return
+
+    from armada.utils.ui_transition import pulse_ui
+    await pulse_ui(client, message.chat.id)
     user_id = int(user.id)
 
     # Set redeem mode
@@ -1010,6 +1016,7 @@ async def user_redeem_key_interceptor(client, message):
             "The entered distribution key is invalid or does not exist."
         )
         await message.reply(text, parse_mode=ParseMode.HTML)
+        await async_user_state_collection.delete_one({"user_id": user_id})
         return
 
     # Expiration check

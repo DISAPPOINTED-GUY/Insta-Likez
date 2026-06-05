@@ -256,6 +256,9 @@ async def orders_handler(client, message):
     if not await enforce_access(client, message):
         return
 
+    from armada.utils.ui_transition import pulse_ui
+    await pulse_ui(client, message.chat.id)
+
     text, markup = await _render_orders_page(user.id, page=1)
     await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=markup)
 

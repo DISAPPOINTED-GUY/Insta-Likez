@@ -87,32 +87,56 @@ async def start_command(client, message):
 		return
 
 	from pyrogram.enums import ParseMode
-	text = (
+	from pyrogram.types import ReplyKeyboardRemove
+	from armada.utils.proofs import get_proof_channel_link
+
+	# Check force sub status
+	is_verified = await check_force_sub(client, user_id)
+
+	# Fetch proofs channel link
+	url, button_text = await get_proof_channel_link()
+
+	main_text = (
 		"⌈ ⚡ ғʀᴇᴇ ɪɴsᴛᴀ ʟɪᴋᴇs & ᴠɪᴇᴡs ⌋\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"<b>🚀 Grow Your Instagram For Free</b>\n\n"
-		"❤️ Earn Likes\n"
-		"👀 Earn Views\n\n"
-		"🎲 Complete daily rewards\n"
-		"👥 Invite friends\n\n"
-		"💰 Build your balance\n\n"
+		"<b>👋 Welcome to Insta-Likez.</b>\n\n"
+		"❤️ Earn Free Likes & Views for your Instagram account.\n\n"
+		"🎲 Complete daily activities and claim rewards.\n"
+		"👥 Invite friends and earn bonus Likes & Views.\n"
+		"🎁 Redeem giveaway keys and special rewards.\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"<b>🎯 Get Started Below</b>"
+		"<b>💸 Withdraw Likes & Views directly from your balance once eligible.</b>"
 	)
-	await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=get_persistent_keyboard(await is_emperor(user_id)))
+	
+	markup = None
+	if url:
+		main_text += (
+			"\n\n━━━━━━━━━━━━━━\n\n"
+			"📸 Recent withdrawals and delivery confirmations are published in our proof channel."
+		)
+		markup = InlineKeyboardMarkup([[InlineKeyboardButton(button_text, url=url)]])
 
-	if not await check_force_sub(client, user_id):
+	if is_verified:
+		await message.reply(main_text, parse_mode=ParseMode.HTML, reply_markup=markup)
+		await message.reply(
+			"<b>🎯 Choose an option below.</b>",
+			parse_mode=ParseMode.HTML,
+			reply_markup=get_persistent_keyboard(await is_emperor(user_id))
+		)
+		
+		# Finalize referrals / welcome bonus
+		await clear_force_sub_prompt(user_id)
+		try:
+			res = await finalize_pending_referral(user_id, client=client)
+			if isinstance(res, dict) and res.get("welcome_claimed"):
+				from armada.database.referrals import send_welcome_bonus_screen
+				await send_welcome_bonus_screen(client, user_id)
+		except Exception:
+			logger.exception("Failed to finalize pending referral referred=%s", user_id)
+	else:
+		# Suppress ReplyKeyboard until force sub is verified
+		await message.reply(main_text, parse_mode=ParseMode.HTML, reply_markup=ReplyKeyboardRemove())
 		await send_force_sub_prompt(client, message)
-		return
-
-	await clear_force_sub_prompt(user_id)
-	try:
-		res = await finalize_pending_referral(user_id, client=client)
-		if isinstance(res, dict) and res.get("welcome_claimed"):
-			from armada.database.referrals import send_welcome_bonus_screen
-			await send_welcome_bonus_screen(client, user_id)
-	except Exception:
-		logger.exception("Failed to finalize pending referral referred=%s", user_id)
 
 
 

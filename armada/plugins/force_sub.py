@@ -61,20 +61,39 @@ async def verify_force_sub_callback(client, query) -> None:
 	from armada.utils.keyboards import get_persistent_keyboard
 	from armada.utils.auth import is_emperor
 	from pyrogram.enums import ParseMode
+	from armada.utils.proofs import get_proof_channel_link
+	from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
-	text = (
-		"⌈ ⚡ ɪɴsᴛᴀ-ʟɪᴋᴇᴢ ⌋\n\n"
+	url, button_text = await get_proof_channel_link()
+	main_text = (
+		"⌈ ⚡ ғʀᴇᴇ ɪɴsᴛᴀ ʟɪᴋᴇs & ᴠɪᴇᴡs ⌋\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"Welcome to Insta-Likez.\n\n"
-		"Earn Likes and Views through referrals, daily rewards, and platform activity.\n\n"
-		"Withdraw Likes and Views once you reach the required milestones.\n\n"
+		"<b>👋 Welcome to Insta-Likez.</b>\n\n"
+		"❤️ Earn Free Likes & Views for your Instagram account.\n\n"
+		"🎲 Complete daily activities and claim rewards.\n"
+		"👥 Invite friends and earn bonus Likes & Views.\n"
+		"🎁 Redeem giveaway keys and special rewards.\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"🎯 <b>Choose an option below to continue.</b>"
+		"<b>💸 Withdraw Likes & Views directly from your balance once eligible.</b>"
 	)
+	
+	markup = None
+	if url:
+		main_text += (
+			"\n\n━━━━━━━━━━━━━━\n\n"
+			"📸 Recent withdrawals and delivery confirmations are published in our proof channel."
+		)
+		markup = InlineKeyboardMarkup([[InlineKeyboardButton(button_text, url=url)]])
 
 	await client.send_message(
 		user_id,
-		text,
+		main_text,
+		parse_mode=ParseMode.HTML,
+		reply_markup=markup
+	)
+	await client.send_message(
+		user_id,
+		"<b>🎯 Choose an option below.</b>",
 		parse_mode=ParseMode.HTML,
 		reply_markup=get_persistent_keyboard(await is_emperor(user_id))
 	)

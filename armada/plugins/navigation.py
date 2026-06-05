@@ -31,6 +31,9 @@ async def nav_balance(client, message):
 	if not await enforce_access(client, message):
 		return
 
+	from armada.utils.ui_transition import pulse_ui
+	await pulse_ui(client, message.chat.id)
+
 	user_doc = await get_user(int(user.id))
 	hearts = int((user_doc or {}).get("hearts", 0) or 0)
 	eyes = int((user_doc or {}).get("eyes", 0) or 0)
@@ -43,13 +46,13 @@ async def nav_balance(client, message):
 	text = (
 		"⌈ 💰 ʙᴀʟᴀɴᴄᴇ ⌋\n\n"
 		"<b>💰 Current Balance</b>\n"
-		f"❤️ Likes: <b>{hearts:,}</b>\n"
-		f"👀 Views: <b>{eyes:,}</b>\n"
-		f"🏅 Tier: <b>{tier}</b>\n\n"
+		f"<b>❤️ Likes      {hearts:,}</b>\n"
+		f"<b>👀 Views      {eyes:,}</b>\n"
+		f"<b>🏅 Tier      {tier}</b>\n\n"
 		"━━━━━━━━━━━━━━\n\n"
 		"<b>🎯 Withdrawal Progress</b>\n"
-		f"❤️ <b>{hearts:,}</b> / {req_hearts:,}\n"
-		f"👀 <b>{eyes:,}</b> / {req_eyes:,}"
+		f"<b>❤️ Likes      {hearts:,}</b> / <b>{req_hearts:,}</b>\n"
+		f"<b>👀 Views      {eyes:,}</b> / <b>{req_eyes:,}</b>"
 	)
 	await message.reply(text, parse_mode=ParseMode.HTML)
 
@@ -61,6 +64,9 @@ async def nav_referrals(client, message):
 		return
 	if not await enforce_access(client, message):
 		return
+
+	from armada.utils.ui_transition import pulse_ui
+	await pulse_ui(client, message.chat.id)
 
 	user_id = int(user.id)
 	user_doc = await get_user(user_id)
@@ -153,6 +159,9 @@ async def nav_withdraw(client, message):
 	if not await enforce_access(client, message):
 		return
 
+	from armada.utils.ui_transition import pulse_ui
+	await pulse_ui(client, message.chat.id)
+
 	from armada.__init__ import WITHDRAWALS_ENABLED
 	if not WITHDRAWALS_ENABLED:
 		text = (
@@ -179,17 +188,28 @@ async def nav_withdraw(client, message):
 	if eyes >= req_eyes:
 		eligible_texts.append("👀 Views Available")
 
+	from armada.utils.proofs import get_proof_channel_link
+	url, button_text = await get_proof_channel_link()
+
 	if not eligible_texts:
 		# Case 1: Neither eligible
 		text = (
 			"⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋\n\n"
 			"<b>🎯 Withdrawal Progress</b>\n"
-			f"❤️ <b>{hearts:,}</b> / {req_hearts:,}\n"
-			f"👀 <b>{eyes:,}</b> / {req_eyes:,}\n\n"
+			f"❤️ Likes      <b>{hearts:,}</b> / <b>{req_hearts:,}</b>\n"
+			f"👀 Views      <b>{eyes:,}</b> / <b>{req_eyes:,}</b>\n\n"
 			"━━━━━━━━━━━━━━\n\n"
 			"<i>Keep earning to unlock withdrawals.</i>"
 		)
-		await message.reply(text, parse_mode=ParseMode.HTML)
+		markup = None
+		if url:
+			text += (
+				"\n\n━━━━━━━━━━━━━━\n\n"
+				"<b>📸 Need verification?</b>\n\n"
+				"Recent completed withdrawals are available in the proof channel."
+			)
+			markup = InlineKeyboardMarkup([[InlineKeyboardButton(button_text, url=url)]])
+		await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=markup)
 		return
 
 	# Case 2, 3, 4: Eligible
@@ -201,6 +221,12 @@ async def nav_withdraw(client, message):
 		"━━━━━━━━━━━━━━\n\n"
 		"<i>Select a withdrawal option below.</i>"
 	)
+	if url:
+		text += (
+			"\n\n━━━━━━━━━━━━━━\n\n"
+			"<b>📸 Need verification?</b>\n\n"
+			"Recent completed withdrawals are available in the proof channel."
+		)
 
 	# Build keyboard
 	buttons = []
@@ -211,6 +237,8 @@ async def nav_withdraw(client, message):
 		row.append(InlineKeyboardButton("⌈ 👀 ᴠɪᴇᴡs ⌋", callback_data="withdraw:views"))
 	
 	buttons.append(row)
+	if url:
+		buttons.append([InlineKeyboardButton(button_text, url=url)])
 	buttons.append([InlineKeyboardButton("⌈ ❌ ᴄʟᴏsᴇ ⌋", callback_data="close")])
 
 	await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=InlineKeyboardMarkup(buttons))
@@ -243,6 +271,9 @@ async def nav_stats(client, message):
 	if not await enforce_access(client, message):
 		return
 
+	from armada.utils.ui_transition import pulse_ui
+	await pulse_ui(client, message.chat.id)
+
 	user_id = int(user.id)
 	
 	if await is_emperor(user_id):
@@ -265,17 +296,8 @@ async def nav_stats(client, message):
 		)
 	else:
 		data = await get_total_bot_stats()
-		text = (
-			"⌈ 📊 sᴛᴀᴛs ⌋\n\n"
-			"━━━━━━━━━━━━━━\n\n"
-			f"👥 Users        : {data['total_users']:,}\n"
-			f"👥 Referrals    : {data['total_referrals']:,}\n\n"
-			"━━━━━━━━━━━━━━\n\n"
-			f"❤️ Likes        : {data['hearts_distributed']:,}\n"
-			f"👀 Views        : {data['eyes_distributed']:,}\n\n"
-			"━━━━━━━━━━━━━━\n\n"
-			f"🎲 Bonus Claims : {data['bonus_claims']:,}"
-		)
+		from armada.utils.formatters import format_total_bot_stats
+		text = format_total_bot_stats(data)
 		await message.reply(text, parse_mode=ParseMode.HTML)
 
 
@@ -307,6 +329,9 @@ async def nav_help(client, message):
 	if not await enforce_access(client, message):
 		return
 
+	from armada.utils.ui_transition import pulse_ui
+	await pulse_ui(client, message.chat.id)
+
 	help_text = (
 		"⌈ ℹ️ ʜᴇʟᴘ ⌋\n\n"
 		"<b>🎲 Daily Bonus</b>\n"
@@ -318,4 +343,16 @@ async def nav_help(client, message):
 		"<b>💸 Withdraw</b>\n"
 		"Exchange your balance for Instagram Likes and Views."
 	)
-	await message.reply(help_text, parse_mode=ParseMode.HTML)
+	
+	from armada.utils.proofs import get_proof_channel_link
+	url, button_text = await get_proof_channel_link()
+	markup = None
+	if url:
+		help_text += (
+			"\n\n━━━━━━━━━━━━━━\n\n"
+			"<b>📸 Proof Channel</b>\n\n"
+			"View completed withdrawals and delivery confirmations."
+		)
+		markup = InlineKeyboardMarkup([[InlineKeyboardButton(button_text, url=url)]])
+
+	await message.reply(help_text, parse_mode=ParseMode.HTML, reply_markup=markup)
