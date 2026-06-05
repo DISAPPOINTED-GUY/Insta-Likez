@@ -86,6 +86,21 @@ async def start_command(client, message):
 	if not user_doc:
 		return
 
+	from pyrogram.enums import ParseMode
+	text = (
+		"⌈ ⚡ ғʀᴇᴇ ɪɴsᴛᴀ ʟɪᴋᴇs & ᴠɪᴇᴡs ⌋\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"<b>🚀 Grow Your Instagram For Free</b>\n\n"
+		"❤️ Earn Likes\n"
+		"👀 Earn Views\n\n"
+		"🎲 Complete daily rewards\n"
+		"👥 Invite friends\n\n"
+		"💰 Build your balance\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"<b>🎯 Get Started Below</b>"
+	)
+	await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=get_persistent_keyboard(await is_emperor(user_id)))
+
 	if not await check_force_sub(client, user_id):
 		await send_force_sub_prompt(client, message)
 		return
@@ -98,18 +113,6 @@ async def start_command(client, message):
 			await send_welcome_bonus_screen(client, user_id)
 	except Exception:
 		logger.exception("Failed to finalize pending referral referred=%s", user_id)
-
-	from pyrogram.enums import ParseMode
-	text = (
-		"⌈ ⚡ ɪɴsᴛᴀ-ʟɪᴋᴇᴢ ⌋\n\n"
-		"━━━━━━━━━━━━━━\n\n"
-		"Welcome to Insta-Likez.\n\n"
-		"Earn Likes and Views through referrals, daily rewards, and platform activity.\n\n"
-		"Withdraw Likes and Views once you reach the required milestones.\n\n"
-		"━━━━━━━━━━━━━━\n\n"
-		"🎯 <b>Choose an option below to continue.</b>"
-	)
-	await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=get_persistent_keyboard(await is_emperor(user_id)))
 
 
 

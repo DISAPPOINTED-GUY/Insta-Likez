@@ -423,23 +423,31 @@ async def send_force_sub_prompt(client, update, channels: list | None = None, te
 		prompt_channels = unjoined if verified_before else channels
 		links = await get_invite_links(client, prompt_channels)
 		count = len(prompt_channels)
-		channel_names = {
-			int(doc.get("channel_id")): str(doc.get("title") or doc.get("channel_title") or "Required Channel")
-			for doc in registry
-		}
-		missing_lines = "\n".join(
-			f"- {channel_names.get(int(channel_id), 'Required Channel')}"
-			for channel_id in prompt_channels
-		)
+
+		# Build channel list from live-fetched titles (not raw DB names)
+		if links:
+			missing_lines = "\n".join(
+				f"📢 {title}"
+				for title, url in links
+			)
+		else:
+			channel_names = {
+				int(doc.get("channel_id")): str(doc.get("title") or doc.get("channel_title") or "Required Channel")
+				for doc in registry
+			}
+			missing_lines = "\n".join(
+				f"📢 {channel_names.get(int(channel_id), 'Required Channel')}"
+				for channel_id in prompt_channels
+			)
+
 		if text is None:
 			text = (
-				"⌈ 🔒 ᴀᴄᴄᴇss ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
-				"━━━━━━━━━━━━━━\n\n"
-				"🛡 Membership Required\n\n"
-				"Join all required channels to restore access:\n\n"
+				"⌈ 📲 ᴊᴏɪɴ ʀᴇʀᴚqɪʀᴇᴅ ⌋\n\n"
+				"<b>🚀 One Last Step</b>\n"
+				"Join our channel to start earning Likes and Views.\n\n"
 				f"{missing_lines}\n\n"
 				"━━━━━━━━━━━━━━\n\n"
-				"Join the channels below, then tap Verify."
+				"<i>Tap the button to join, then press Verify.</i>"
 			)
 		buttons = [
 			[InlineKeyboardButton(f"📢 Join {title}", url=url)]
@@ -447,41 +455,25 @@ async def send_force_sub_prompt(client, update, channels: list | None = None, te
 		]
 		buttons.append([InlineKeyboardButton("⌈ ✅ ɪ'ᴠᴇ ᴊᴏɪɴᴇᴅ — ᴠᴇʀɪғʏ ⌋", callback_data="verify_force_sub")])
 		markup = InlineKeyboardMarkup(buttons)
-		text = str(text or (
-			"⌈ 🔒 ᴀᴄᴄᴇss ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
-			"━━━━━━━━━━━━━━\n\n"
-			"🛡 Membership Required\n\n"
-			f"Join **{count}** required channel{'s' if count != 1 else ''} to restore access.\n\n"
-			"━━━━━━━━━━━━━━\n\n"
-			"Join the channels below, then tap Verify."
-		))
 
 		if not should_send:
 			edited = await _edit_existing_prompt_if_possible(client, user_id, text, markup)
 			if edited:
 				return True
 
-		message = getattr(update, "message", None)
-		if message is not None:
-			try:
-				sent = await message.edit_text(text, reply_markup=markup)
-				target_message = sent or message
-				chat = getattr(target_message, "chat", None)
-				chat_id = getattr(chat, "id", None)
-				message_id = getattr(target_message, "id", None)
-				if chat_id is not None and message_id is not None:
-					await _store_prompt_state(user_id, int(chat_id), int(message_id), text, channels=channels)
-			except MessageNotModified:
-				target_message = message
-				chat = getattr(target_message, "chat", None)
-				chat_id = getattr(chat, "id", None)
-				message_id = getattr(target_message, "id", None)
-				if chat_id is not None and message_id is not None:
-					await _store_prompt_state(user_id, int(chat_id), int(message_id), text, channels=channels)
-			return True
-
+		# Always reply (never edit) so the start message above is preserved
 		if hasattr(update, "reply"):
 			sent = await update.reply(text, reply_markup=markup)
+			chat = getattr(sent, "chat", None)
+			chat_id = getattr(chat, "id", None)
+			message_id = getattr(sent, "id", None)
+			if chat_id is not None and message_id is not None:
+				await _store_prompt_state(user_id, int(chat_id), int(message_id), text, channels=channels)
+			return True
+
+		message = getattr(update, "message", None)
+		if message is not None and hasattr(message, "reply"):
+			sent = await message.reply(text, reply_markup=markup)
 			chat = getattr(sent, "chat", None)
 			chat_id = getattr(chat, "id", None)
 			message_id = getattr(sent, "id", None)
