@@ -17,6 +17,7 @@ from armada.utils.access_gate import enforce_access
 from armada.utils.auth import is_emperor
 from armada.utils.force_sub import check_force_sub, clear_force_sub_prompt, send_force_sub_prompt
 from armada.utils.keyboards import get_back_keyboard, get_dashboard_keyboard, get_persistent_keyboard
+from armada.utils.message_safe import safe_reply_photo
 
 _PROOFS_URL_ENV_KEYS = ("PROOFS_CHANNEL_URL", "WITHDRAWAL_PROOFS_URL", "PROOFS_URL")
 
@@ -116,8 +117,11 @@ async def start_command(client, message):
 		)
 		markup = InlineKeyboardMarkup([[InlineKeyboardButton(button_text, url=url)]])
 
+	import os
+	photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "start_banner.png")
+
 	if is_verified:
-		await message.reply(main_text, parse_mode=ParseMode.HTML, reply_markup=markup)
+		await safe_reply_photo(message, photo_path, caption=main_text, reply_markup=markup)
 		await message.reply(
 			"<b>🎯 Choose an option below.</b>",
 			parse_mode=ParseMode.HTML,
@@ -135,7 +139,7 @@ async def start_command(client, message):
 			logger.exception("Failed to finalize pending referral referred=%s", user_id)
 	else:
 		# Suppress ReplyKeyboard until force sub is verified
-		await message.reply(main_text, parse_mode=ParseMode.HTML, reply_markup=ReplyKeyboardRemove())
+		await safe_reply_photo(message, photo_path, caption=main_text, reply_markup=ReplyKeyboardRemove())
 		await send_force_sub_prompt(client, message)
 
 

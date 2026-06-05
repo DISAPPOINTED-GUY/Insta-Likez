@@ -2,6 +2,7 @@ from armada.__init__ import InlineKeyboardButton, InlineKeyboardMarkup, bot, fil
 from armada.resources.texts.others import HELP_MAIN_TEXT, HELP_BASIC_TEXT, HELP_ADVANCED_TEXT, HELP_OTHERS_TEXT
 from armada.utils.access_gate import enforce_access
 from armada.utils.ui_transition import pulse_ui
+from armada.utils.message_safe import safe_reply_photo, safe_edit_caption
 
 
 def _help_main_keyboard() -> InlineKeyboardMarkup:
@@ -43,7 +44,9 @@ async def help_command(client, message):
 		rows.insert(0, [InlineKeyboardButton(button_text, url=url)])
 		keyboard = InlineKeyboardMarkup(rows)
 
-	await message.reply(help_text, reply_markup=keyboard, parse_mode=ParseMode.HTML)
+	import os
+	photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "start_banner.png")
+	await safe_reply_photo(message, photo_path, caption=help_text, reply_markup=keyboard)
 
 
 @bot.on_callback_query(filters.regex(r"^help:(basic|advanced|others)$"))
@@ -53,11 +56,11 @@ async def help_callbacks(client, query):
 	data = query.data.split(":", 1)[1]
 	await query.answer()
 	if data == "basic":
-		await query.message.edit_text(HELP_BASIC_TEXT, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Back", callback_data="help:back")]]))
+		await safe_edit_caption(query.message, HELP_BASIC_TEXT, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Back", callback_data="help:back")]]))
 	elif data == "advanced":
-		await query.message.edit_text(HELP_ADVANCED_TEXT, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Back", callback_data="help:back")]]))
+		await safe_edit_caption(query.message, HELP_ADVANCED_TEXT, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Back", callback_data="help:back")]]))
 	elif data == "others":
-		await query.message.edit_text(HELP_OTHERS_TEXT, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Back", callback_data="help:back")]]))
+		await safe_edit_caption(query.message, HELP_OTHERS_TEXT, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Back", callback_data="help:back")]]))
 
 
 @bot.on_callback_query(filters.regex("^help:back$"))
@@ -66,7 +69,6 @@ async def help_back_callback(client, query):
 		return
 	await query.answer()
 
-	from pyrogram.enums import ParseMode
 	from armada.utils.proofs import get_proof_channel_link
 
 	url, button_text = await get_proof_channel_link()
@@ -82,4 +84,4 @@ async def help_back_callback(client, query):
 		rows.insert(0, [InlineKeyboardButton(button_text, url=url)])
 		keyboard = InlineKeyboardMarkup(rows)
 
-	await query.message.edit_text(help_text, reply_markup=keyboard, parse_mode=ParseMode.HTML)
+	await safe_edit_caption(query.message, help_text, reply_markup=keyboard)

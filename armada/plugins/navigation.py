@@ -1,6 +1,7 @@
 import asyncio
 from armada.__init__ import bot, filters, logger
 from armada.database.users import get_user
+from armada.utils.message_safe import safe_reply_photo
 from armada.database.daily_bonus import (
 	bonus_claim_guard,
 	build_bonus_cooldown_message,
@@ -54,7 +55,9 @@ async def nav_balance(client, message):
 		f"<b>❤️ Likes      {hearts:,}</b> / <b>{req_hearts:,}</b>\n"
 		f"<b>👀 Views      {eyes:,}</b> / <b>{req_eyes:,}</b>"
 	)
-	await message.reply(text, parse_mode=ParseMode.HTML)
+	import os
+	photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "balance.png")
+	await safe_reply_photo(message, photo_path, caption=text)
 
 
 @bot.on_message(filters.private & filters.regex(r"^⌈ 👥 ʀᴇғᴇʀʀᴀʟs ⌋$"))
@@ -101,7 +104,9 @@ async def nav_referrals(client, message):
 		"<b>🔗 Your Referral Link</b>\n"
 		f"<code>{referral_link}</code>"
 	)
-	await message.reply(text, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
+	import os
+	photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "referral_program.png")
+	await safe_reply_photo(message, photo_path, caption=text)
 
 
 @bot.on_message(filters.private & filters.regex(r"^⌈ 🎲 ᴅᴀɪʟʏ ʙᴏɴᴜs ⌋$"))
@@ -145,7 +150,14 @@ async def nav_daily_bonus(client, message):
 			new_hearts = int((claimed_user or {}).get("hearts", 0) or 0)
 			new_eyes = int((claimed_user or {}).get("eyes", 0) or 0)
 			text = build_bonus_result_message(roll, hearts_reward, eyes_reward, new_hearts, new_eyes)
-			await message.reply(text, parse_mode=ParseMode.HTML)
+			
+			import os
+			if roll == JACKPOT_ROLL:
+				photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "jackpot.jpg")
+			else:
+				photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "daily_bonus.png")
+				
+			await safe_reply_photo(message, photo_path, caption=text)
 		except Exception:
 			logger.exception("Daily bonus flow failed for user=%s", user_id)
 			await message.reply("⚠️ Daily Bonus is temporarily unavailable.")
@@ -162,6 +174,9 @@ async def nav_withdraw(client, message):
 	from armada.utils.ui_transition import pulse_ui
 	await pulse_ui(client, message.chat.id)
 
+	import os
+	photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "balance.png")
+
 	from armada.__init__ import WITHDRAWALS_ENABLED
 	if not WITHDRAWALS_ENABLED:
 		text = (
@@ -170,7 +185,7 @@ async def nav_withdraw(client, message):
 			"Withdrawals are temporarily unavailable.\n"
 			"<i>Please try again later.</i>"
 		)
-		await message.reply(text, parse_mode=ParseMode.HTML)
+		await safe_reply_photo(message, photo_path, caption=text)
 		return
 
 	user_doc = await get_user(int(user.id))
@@ -209,7 +224,7 @@ async def nav_withdraw(client, message):
 				"Recent completed withdrawals are available in the proof channel."
 			)
 			markup = InlineKeyboardMarkup([[InlineKeyboardButton(button_text, url=url)]])
-		await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=markup)
+		await safe_reply_photo(message, photo_path, caption=text, reply_markup=markup)
 		return
 
 	# Case 2, 3, 4: Eligible
@@ -241,7 +256,7 @@ async def nav_withdraw(client, message):
 		buttons.append([InlineKeyboardButton(button_text, url=url)])
 	buttons.append([InlineKeyboardButton("⌈ ❌ ᴄʟᴏsᴇ ⌋", callback_data="close")])
 
-	await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=InlineKeyboardMarkup(buttons))
+	await safe_reply_photo(message, photo_path, caption=text, reply_markup=InlineKeyboardMarkup(buttons))
 
 
 
@@ -276,12 +291,18 @@ async def nav_stats(client, message):
 
 	user_id = int(user.id)
 	
+	import os
+	photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "stats.png")
+
 	if await is_emperor(user_id):
-		await message.reply(
-			"⌈ 📊 ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋\n\n"
-			"━━━━━━━━━━━━━━\n\n"
-			"Select a category.",
-			parse_mode=ParseMode.HTML,
+		await safe_reply_photo(
+			message,
+			photo_path,
+			caption=(
+				"⌈ 📊 ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋\n\n"
+				"━━━━━━━━━━━━━━\n\n"
+				"Select a category."
+			),
 			reply_markup=InlineKeyboardMarkup(
 				[
 					[
@@ -298,7 +319,7 @@ async def nav_stats(client, message):
 		data = await get_total_bot_stats()
 		from armada.utils.formatters import format_total_bot_stats
 		text = format_total_bot_stats(data)
-		await message.reply(text, parse_mode=ParseMode.HTML)
+		await safe_reply_photo(message, photo_path, caption=text)
 
 
 @bot.on_message(filters.private & filters.regex(r"^⌈ ⚙️ ᴇᴍᴘᴇʀᴏʀ ᴘᴀɴᴇʟ ⌋$"))
@@ -355,4 +376,6 @@ async def nav_help(client, message):
 		)
 		markup = InlineKeyboardMarkup([[InlineKeyboardButton(button_text, url=url)]])
 
-	await message.reply(help_text, parse_mode=ParseMode.HTML, reply_markup=markup)
+	import os
+	photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "start_banner.png")
+	await safe_reply_photo(message, photo_path, caption=help_text, reply_markup=markup)

@@ -9,6 +9,7 @@ from armada.utils.formatters import format_total_bot_stats
 from armada.utils.ui_labels import BTN_CLOSE, BTN_BACK, BTN_REFRESH
 from armada.utils.ui_transition import pulse_ui
 from armada.utils.panel_client import PanelClient
+from armada.utils.message_safe import safe_reply_photo, safe_edit_caption
 
 
 # =========================
@@ -49,11 +50,15 @@ async def stats_command(client, message):
     user_id = int(user.id)
     await pulse_ui(client, getattr(getattr(message, "chat", None), "id", None), 0.5)
 
+    import os
+    photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "stats.png")
+
     if not await is_emperor(user_id):
         total_stats = await get_total_bot_stats()
-        await message.reply(
-            format_total_bot_stats(total_stats),
-            parse_mode=ParseMode.HTML,
+        await safe_reply_photo(
+            message,
+            photo_path,
+            caption=format_total_bot_stats(total_stats),
             reply_markup=InlineKeyboardMarkup(
                 [
                     [InlineKeyboardButton(BTN_REFRESH, callback_data="stats")],
@@ -63,11 +68,14 @@ async def stats_command(client, message):
         )
         return
 
-    await message.reply(
-        "⌈ 📊 ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋\n\n"
-        "━━━━━━━━━━━━━━\n\n"
-        "<b>Select a category.</b>",
-        parse_mode=ParseMode.HTML,
+    await safe_reply_photo(
+        message,
+        photo_path,
+        caption=(
+            "⌈ 📊 ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            "<b>Select a category.</b>"
+        ),
         reply_markup=get_emperor_stats_markup(),
     )
 
@@ -83,20 +91,17 @@ async def stats_normal_refresh_callback(client, callback_query):
         return
 
     total_stats = await get_total_bot_stats()
-    try:
-        await callback_query.message.edit_text(
-            format_total_bot_stats(total_stats),
-            parse_mode=ParseMode.HTML,
-            reply_markup=InlineKeyboardMarkup(
-                [
-                    [InlineKeyboardButton(BTN_REFRESH, callback_data="stats:total")],
-                    [InlineKeyboardButton("⌈ 🧹 ᴄʟᴇᴀɴᴜᴘ ⌋", callback_data="stats:users")],
-                    [InlineKeyboardButton(BTN_CLOSE, callback_data="close")],
-                ]
-            ),
-        )
-    except Exception:
-        pass
+    await safe_edit_caption(
+        callback_query.message,
+        caption=format_total_bot_stats(total_stats),
+        reply_markup=InlineKeyboardMarkup(
+            [
+                [InlineKeyboardButton(BTN_REFRESH, callback_data="stats:total")],
+                [InlineKeyboardButton("⌈ 🧹 ᴄʟᴇᴀɴᴜᴘ ⌋", callback_data="stats:users")],
+                [InlineKeyboardButton(BTN_CLOSE, callback_data="close")],
+            ]
+        ),
+    )
     await callback_query.answer()
 
 
@@ -110,16 +115,15 @@ async def stats_menu_callback(client, callback_query):
         await callback_query.answer("🚫 Emperor access required.", show_alert=True)
         return
 
-    try:
-        await callback_query.message.edit_text(
+    await safe_edit_caption(
+        callback_query.message,
+        caption=(
             "⌈ 📊 ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
-            "<b>Select a category.</b>",
-            parse_mode=ParseMode.HTML,
-            reply_markup=get_emperor_stats_markup(),
-        )
-    except Exception:
-        pass
+            "<b>Select a category.</b>"
+        ),
+        reply_markup=get_emperor_stats_markup(),
+    )
     await callback_query.answer()
 
 
@@ -150,24 +154,21 @@ async def stats_bot_callback(client, callback_query):
         f"<b>📈 Conversion:</b> {conversion_rate}%"
     )
 
-    try:
-        await callback_query.message.edit_text(
-            text,
-            parse_mode=ParseMode.HTML,
-            reply_markup=InlineKeyboardMarkup(
+    await safe_edit_caption(
+        callback_query.message,
+        caption=text,
+        reply_markup=InlineKeyboardMarkup(
+            [
                 [
-                    [
-                        InlineKeyboardButton(BTN_BACK, callback_data="stats:menu"),
-                        InlineKeyboardButton(BTN_REFRESH, callback_data="stats:bot"),
-                    ],
-                    [
-                        InlineKeyboardButton(BTN_CLOSE, callback_data="close")
-                    ]
+                    InlineKeyboardButton(BTN_BACK, callback_data="stats:menu"),
+                    InlineKeyboardButton(BTN_REFRESH, callback_data="stats:bot"),
+                ],
+                [
+                    InlineKeyboardButton(BTN_CLOSE, callback_data="close")
                 ]
-            )
+            ]
         )
-    except Exception:
-        pass
+    )
     await callback_query.answer()
 
 
@@ -309,22 +310,19 @@ async def stats_panel_callback(client, callback_query):
 
     text = "".join(text_lines)
 
-    try:
-        await callback_query.message.edit_text(
-            text,
-            parse_mode=ParseMode.HTML,
-            reply_markup=InlineKeyboardMarkup(
+    await safe_edit_caption(
+        callback_query.message,
+        caption=text,
+        reply_markup=InlineKeyboardMarkup(
+            [
                 [
-                    [
-                        InlineKeyboardButton(BTN_BACK, callback_data="stats:menu"),
-                        InlineKeyboardButton(BTN_REFRESH, callback_data="stats:panel"),
-                    ],
-                    [
-                        InlineKeyboardButton(BTN_CLOSE, callback_data="close")
-                    ]
+                    InlineKeyboardButton(BTN_BACK, callback_data="stats:menu"),
+                    InlineKeyboardButton(BTN_REFRESH, callback_data="stats:panel"),
+                ],
+                [
+                    InlineKeyboardButton(BTN_CLOSE, callback_data="close")
                 ]
-            )
+            ]
         )
-    except Exception:
-        pass
+    )
     await callback_query.answer()

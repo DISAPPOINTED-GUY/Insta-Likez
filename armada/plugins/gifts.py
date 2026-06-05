@@ -19,6 +19,7 @@ from armada.__init__ import (
 from armada.database.users import get_user
 from armada.utils.auth import is_emperor
 from armada.utils.access_gate import enforce_access
+from armada.utils.message_safe import safe_reply_photo
 
 # Generate secure random key (ARMADA-XXXX-XXXX)
 def generate_giveaway_key() -> str:
@@ -101,7 +102,9 @@ async def gift_command_handler(client, message):
     # Fix button text to match exact style: ⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋
     markup.inline_keyboard[0][0].text = "⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋"
 
-    await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=markup)
+    import os
+    photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "redeem_key.png")
+    await safe_reply_photo(message, photo_path, caption=text, parse_mode=ParseMode.HTML, reply_markup=markup)
 
 # ── Targeted Gifting: Start ──────────────────────────────────────────────────
 @bot.on_callback_query(filters.regex(r"^gift:targeted:start$"))
@@ -976,10 +979,12 @@ async def user_redeem_entry(client, message):
 
     text = (
         "⌈ 🎁 ʀᴇᴅᴇᴇᴍ ⌋\n\n"
-        "<b>🎟 Claim Rewards</b>\n"
-        "<i>Send your distribution key below.</i>"
+        "<b>🔑 Redeem Distribution Key</b>\n"
+        "<i>Paste your reward or giveaway code below.</i>"
     )
-    await message.reply(text, parse_mode=ParseMode.HTML)
+    import os
+    photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "redeem_key.png")
+    await safe_reply_photo(message, photo_path, caption=text)
 
 # ── Intercept User Redeem Key ────────────────────────────────────────────────
 @bot.on_message(filters.private & filters.text & ~filters.regex(r"^/"), group=-4)
@@ -1002,7 +1007,15 @@ async def user_redeem_key_interceptor(client, message):
             updated_at = updated_at.replace(tzinfo=timezone.utc)
         if (datetime.now(timezone.utc) - updated_at).total_seconds() > 1800:
             await async_user_state_collection.delete_one({"user_id": user_id})
-            await message.reply("⏳ <b>Redeem session expired.</b>", parse_mode=ParseMode.HTML)
+            text = (
+                "⌈ ⏳ sᴇssɪᴏɴ ᴇxᴘɪʀᴇᴅ ⌋\n\n"
+                "━━━━━━━━━━━━━━\n\n"
+                "Redeem session expired due to inactivity.\n\n"
+                "Please try again."
+            )
+            import os
+            photo_path_failed = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "order_failed+refunded.png")
+            await safe_reply_photo(message, photo_path_failed, caption=text)
             return
 
     key_input = message.text.strip().upper()
@@ -1015,7 +1028,9 @@ async def user_redeem_key_interceptor(client, message):
             "━━━━━━━━━━━━━━\n\n"
             "The entered distribution key is invalid or does not exist."
         )
-        await message.reply(text, parse_mode=ParseMode.HTML)
+        import os
+        photo_path_failed = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "order_failed+refunded.png")
+        await safe_reply_photo(message, photo_path_failed, caption=text)
         await async_user_state_collection.delete_one({"user_id": user_id})
         return
 
@@ -1030,7 +1045,9 @@ async def user_redeem_key_interceptor(client, message):
                 "━━━━━━━━━━━━━━\n\n"
                 "This distribution key has expired."
             )
-            await message.reply(text, parse_mode=ParseMode.HTML)
+            import os
+            photo_path_failed = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "order_failed+refunded.png")
+            await safe_reply_photo(message, photo_path_failed, caption=text)
             await async_user_state_collection.delete_one({"user_id": user_id})
             return
 
@@ -1041,7 +1058,9 @@ async def user_redeem_key_interceptor(client, message):
             "━━━━━━━━━━━━━━\n\n"
             "This distribution key has already been redeemed."
         )
-        await message.reply(text, parse_mode=ParseMode.HTML)
+        import os
+        photo_path_failed = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "order_failed+refunded.png")
+        await safe_reply_photo(message, photo_path_failed, caption=text)
         await async_user_state_collection.delete_one({"user_id": user_id})
         return
 
@@ -1068,7 +1087,9 @@ async def user_redeem_key_interceptor(client, message):
             "━━━━━━━━━━━━━━\n\n"
             "This distribution key has already been redeemed or expired."
         )
-        await message.reply(text, parse_mode=ParseMode.HTML)
+        import os
+        photo_path_failed = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "order_failed+refunded.png")
+        await safe_reply_photo(message, photo_path_failed, caption=text)
         await async_user_state_collection.delete_one({"user_id": user_id})
         return
 
@@ -1116,4 +1137,6 @@ async def user_redeem_key_interceptor(client, message):
         "<b>✅ Rewards Added</b>\n"
         + "\n".join(notify_parts)
     )
-    await message.reply(text, parse_mode=ParseMode.HTML)
+    import os
+    photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "daily_bonus.png")
+    await safe_reply_photo(message, photo_path, caption=text)

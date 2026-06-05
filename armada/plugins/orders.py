@@ -6,6 +6,7 @@ from armada.__init__ import bot, filters, logger, orders_collection, users_colle
 from armada.utils.access_gate import enforce_access
 from armada.utils.formatters import _format_ist_datetime
 from armada.utils.ui_labels import BTN_CLOSE, BTN_BACK, BTN_REFRESH, BTN_PREV, BTN_NEXT
+from armada.utils.message_safe import safe_reply_photo, safe_edit_message_media, safe_edit_caption
 
 
 # =========================
@@ -259,8 +260,14 @@ async def orders_handler(client, message):
     from armada.utils.ui_transition import pulse_ui
     await pulse_ui(client, message.chat.id)
 
+    user_query = {"$or": [{"user_id": user.id}, {"user_id": str(user.id)}]}
+    total_orders = await orders_collection.count_documents(user_query)
     text, markup = await _render_orders_page(user.id, page=1)
-    await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=markup)
+    
+    import os
+    img_name = "orders.png" if total_orders == 0 else "choose_order.jpeg"
+    photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", img_name)
+    await safe_reply_photo(message, photo_path, caption=text, reply_markup=markup)
 
 
 # =========================
@@ -272,13 +279,15 @@ async def orders_list_callback(client, callback_query):
     if not user:
         return
 
+    user_query = {"$or": [{"user_id": user.id}, {"user_id": str(user.id)}]}
+    total_orders = await orders_collection.count_documents(user_query)
     page = int(callback_query.matches[0].group(1))
     text, markup = await _render_orders_page(user.id, page=page)
     
-    try:
-        await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML, reply_markup=markup)
-    except Exception:
-        pass
+    import os
+    img_name = "orders.png" if total_orders == 0 else "choose_order.jpeg"
+    photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", img_name)
+    await safe_edit_message_media(callback_query.message, photo_path, caption=text, reply_markup=markup)
     await callback_query.answer()
 
 
@@ -293,10 +302,15 @@ async def orders_view_callback(client, callback_query):
     
     text, markup = await _render_order_details(user.id, order_id, page=page)
     
-    try:
-        await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML, reply_markup=markup)
-    except Exception:
-        pass
+    order = await orders_collection.find_one({"order_id": str(order_id)})
+    status = str(order.get("status") if order else "").lower()
+    import os
+    if status in ["failed", "canceled", "cancelled"]:
+        photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "order_failed+refunded.png")
+    else:
+        photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "order_processing_created.png")
+        
+    await safe_edit_message_media(callback_query.message, photo_path, caption=text, reply_markup=markup)
     await callback_query.answer()
 
 
@@ -311,11 +325,13 @@ async def orders_refresh_callback(client, callback_query):
     
     text, markup = await _render_order_details(user.id, order_id, page=page)
     
-    try:
-        # Perform edit_text to re-render local Mongo DB changes
-        await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML, reply_markup=markup)
-    except Exception:
-        pass
-    
-    # Short toast notification on success
+    order = await orders_collection.find_one({"order_id": str(order_id)})
+    status = str(order.get("status") if order else "").lower()
+    import os
+    if status in ["failed", "canceled", "cancelled"]:
+        photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "order_failed+refunded.png")
+    else:
+        photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "order_processing_created.png")
+        
+    await safe_edit_message_media(callback_query.message, photo_path, caption=text, reply_markup=markup)
     await callback_query.answer("🔄 Order details reloaded.")

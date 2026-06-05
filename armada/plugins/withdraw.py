@@ -3,7 +3,7 @@ import re
 import logging
 import os
 from datetime import datetime, timezone
-from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, InputMediaPhoto
 from pyrogram.enums import ParseMode
 
 from armada.__init__ import (
@@ -20,6 +20,11 @@ from armada.utils.force_sub import check_force_sub, send_force_sub_prompt
 from armada.utils.access_gate import enforce_access
 from armada.utils.panel_client import PanelClient
 from armada.utils.formatters import _format_ist_datetime
+from armada.utils.message_safe import safe_reply_photo, safe_edit_message_media, safe_edit_caption, safe_send_photo
+
+_IMAGES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images")
+_PROCESSING_PHOTO = os.path.join(_IMAGES_DIR, "order_processing_created.png")
+_FAILED_PHOTO = os.path.join(_IMAGES_DIR, "order_failed+refunded.png")
 
 # URL Validation Regex
 URL_REGEX = re.compile(
@@ -137,7 +142,9 @@ async def withdraw_asset_callback(client, callback_query):
         "<b>🎯 Link Target</b>\n"
         "<i>Paste your Instagram post link below.</i>"
     )
-    await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
+    await callback_query.message.edit_media(
+        media=InputMediaPhoto(_PROCESSING_PHOTO, caption=text, parse_mode=ParseMode.HTML)
+    )
     await callback_query.answer()
 
 # ── Intercept State Messages ──────────────────────────────────────────────────
@@ -172,7 +179,7 @@ async def withdraw_state_handler(client, message):
                 "Withdrawal session expired due to inactivity.\n\n"
                 "Please try again."
             )
-            await message.reply(text, parse_mode=ParseMode.HTML)
+            await safe_reply_photo(message, _FAILED_PHOTO, caption=text, parse_mode=ParseMode.HTML)
             return
 
     if mode == "awaiting_withdraw_link":
@@ -192,7 +199,7 @@ async def handle_withdraw_link(client, message, state_doc):
             "The link you provided is not a valid URL.\n"
             "Please try again with a valid link."
         )
-        await message.reply(text, parse_mode=ParseMode.HTML)
+        await safe_reply_photo(message, _FAILED_PHOTO, caption=text, parse_mode=ParseMode.HTML)
         return
 
     # Save link and transition to quantity state
@@ -225,7 +232,7 @@ async def handle_withdraw_link(client, message, state_doc):
         f"{emoji} Available {label}: <b>{balance}</b>\n\n"
         "<i>Enter the quantity to withdraw.</i>"
     )
-    await message.reply(text, parse_mode=ParseMode.HTML)
+    await safe_reply_photo(message, _PROCESSING_PHOTO, caption=text, parse_mode=ParseMode.HTML)
 
 # ── Wizard Step 3: Handle Quantity ────────────────────────────────────────────
 async def handle_withdraw_quantity(client, message, state_doc):
@@ -239,7 +246,7 @@ async def handle_withdraw_quantity(client, message, state_doc):
             "━━━━━━━━━━━━━━\n\n"
             "Quantity must be a positive whole number."
         )
-        await message.reply(text, parse_mode=ParseMode.HTML)
+        await safe_reply_photo(message, _FAILED_PHOTO, caption=text, parse_mode=ParseMode.HTML)
         return
 
     quantity = int(raw_qty)
@@ -249,7 +256,7 @@ async def handle_withdraw_quantity(client, message, state_doc):
             "━━━━━━━━━━━━━━\n\n"
             "Quantity must be greater than zero."
         )
-        await message.reply(text, parse_mode=ParseMode.HTML)
+        await safe_reply_photo(message, _FAILED_PHOTO, caption=text, parse_mode=ParseMode.HTML)
         return
 
     user_doc = await get_user(user_id)
@@ -262,7 +269,7 @@ async def handle_withdraw_quantity(client, message, state_doc):
             "━━━━━━━━━━━━━━\n\n"
             f"The requested quantity exceeds your available balance of {balance}."
         )
-        await message.reply(text, parse_mode=ParseMode.HTML)
+        await safe_reply_photo(message, _FAILED_PHOTO, caption=text, parse_mode=ParseMode.HTML)
         return
 
     # Check Tier requirements
@@ -284,7 +291,7 @@ async def handle_withdraw_quantity(client, message, state_doc):
             "━━━━━━━━━━━━━━\n\n"
             f"Quantity is below the minimum required amount of {min_allowed}."
         )
-        await message.reply(text, parse_mode=ParseMode.HTML)
+        await safe_reply_photo(message, _FAILED_PHOTO, caption=text, parse_mode=ParseMode.HTML)
         return
 
     if quantity > smm_max:
@@ -293,7 +300,7 @@ async def handle_withdraw_quantity(client, message, state_doc):
             "━━━━━━━━━━━━━━\n\n"
             f"Quantity exceeds the maximum service limit of {smm_max}."
         )
-        await message.reply(text, parse_mode=ParseMode.HTML)
+        await safe_reply_photo(message, _FAILED_PHOTO, caption=text, parse_mode=ParseMode.HTML)
         return
 
     # Save quantity and transition to confirming state
@@ -329,7 +336,7 @@ async def handle_withdraw_quantity(client, message, state_doc):
         ]
     ])
 
-    await message.reply(text, parse_mode=ParseMode.HTML, reply_markup=markup)
+    await safe_reply_photo(message, _PROCESSING_PHOTO, caption=text, parse_mode=ParseMode.HTML, reply_markup=markup)
 
 # ── Callback Handlers: Confirm / Cancel ───────────────────────────────────────
 @bot.on_callback_query(filters.regex(r"^withdraw:(confirm|cancel)$"))
@@ -362,7 +369,7 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
             "━━━━━━━━━━━━━━\n\n"
             "Order cancelled."
         )
-        await client.send_message(user_id, text, parse_mode=ParseMode.HTML)
+        await safe_send_photo(client, user_id, photo=_FAILED_PHOTO, caption=text, parse_mode=ParseMode.HTML)
         await callback_query.answer("Order cancelled.")
         return
 
@@ -488,7 +495,7 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
             "━━━━━━━━━━━━━━\n\n"
             f"Campaign ID: <code>{order_id}</code>"
         )
-        await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
+        await callback_query.message.edit_caption(text, parse_mode=ParseMode.HTML)
         await callback_query.answer("Order successfully placed!")
 
         # Post to Proof log
@@ -513,7 +520,12 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
             "━━━━━━━━━━━━━━\n\n"
             "✅ Your balance has been <b>refunded</b>."
         )
-        await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
+        await safe_edit_message_media(
+            callback_query.message,
+            photo=_FAILED_PHOTO,
+            caption=text,
+            parse_mode=ParseMode.HTML
+        )
         await callback_query.answer("Order rejected. Refunded.", show_alert=True)
 
     else:
@@ -550,7 +562,7 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
             "━━━━━━━━━━━━━━\n\n"
             "<b>Status</b>        Verification Required"
         )
-        await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
+        await callback_query.message.edit_caption(text, parse_mode=ParseMode.HTML)
         await callback_query.answer("Order pending verification.", show_alert=True)
 
         # Post to Proof log

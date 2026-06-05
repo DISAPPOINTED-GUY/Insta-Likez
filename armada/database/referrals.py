@@ -15,6 +15,7 @@ from armada.database.users import (
 	claim_user_welcome_bonus,
 )
 from pyrogram.enums import ParseMode
+from armada.utils.message_safe import safe_send_photo
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
@@ -183,11 +184,15 @@ async def notify_referrer(
 		referrer_hearts,
 		referrer_eyes,
 	)
-	await client.send_message(
+	import os
+	photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "succesfull_referral.png")
+
+	await safe_send_photo(
+		client,
 		int(referrer_id),
-		text,
+		photo_path,
+		caption=text,
 		parse_mode=ParseMode.HTML,
-		disable_web_page_preview=True,
 	)
 
 

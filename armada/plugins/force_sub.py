@@ -3,6 +3,7 @@ from armada.database.forcesub_channels import record_pending_request
 from armada.database.referrals import finalize_pending_referral
 from armada.database.users import add_user, get_user, update_last_active
 from armada.utils.force_sub import clear_force_sub_prompt, send_force_sub_prompt, verify_force_sub_channels
+from armada.utils.message_safe import safe_send_photo
 
 
 @bot.on_chat_join_request()
@@ -85,9 +86,14 @@ async def verify_force_sub_callback(client, query) -> None:
 		)
 		markup = InlineKeyboardMarkup([[InlineKeyboardButton(button_text, url=url)]])
 
-	await client.send_message(
+	import os
+	photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "start_banner.png")
+
+	await safe_send_photo(
+		client,
 		user_id,
-		main_text,
+		photo_path,
+		caption=main_text,
 		parse_mode=ParseMode.HTML,
 		reply_markup=markup
 	)
