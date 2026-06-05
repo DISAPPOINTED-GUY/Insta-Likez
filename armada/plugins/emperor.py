@@ -3,6 +3,7 @@ from armada.utils.auth import is_emperor
 from armada.utils.ui_builder import build_channel_keyboard
 from armada.utils.keyboards import get_emperor_dashboard_keyboard
 from armada.database.forcesub_channels import get_force_sub_channels, remove_channel_by_id
+from pyrogram.enums import ParseMode
 
 
 async def store_emperor_state(user_id: int, state: str, chat_id: int | None = None, message_id: int | None = None):
@@ -37,21 +38,23 @@ async def emperor_force_sub_main(client, query):
 	channels = await get_force_sub_channels()
 	
 	text = (
-		"🛡️ **Force Sub Manager**\n\n"
-		"Manage required channels for force subscription.\n"
+		"⌈ 🛡️ ꜰᴏʀᴄᴇ ꜱᴜʙ ᴍᴀɴᴀɢᴇʀ ⌋\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"Manage required channels for force subscription.\n\n"
+		"━━━━━━━━━━━━━━\n\n"
 		f"Total channels: {len(channels)}"
 	)
 	if any(c.get("source") == "env" for c in channels):
-		text += "\n\n⚠ Using Environment Fallback Channels"
+		text += "\n\n⚠️ Using Environment Fallback Channels"
 
 	# Build keyboard with Add button
 	markup = build_channel_keyboard(channels, "emperor:fs_manage")
 	buttons = list(markup.inline_keyboard)
 	
 	# Insert Add Channel button before the close button
-	buttons.insert(-1, [InlineKeyboardButton("➕ Add Channel", callback_data="emperor:fs_add")])
+	buttons.insert(-1, [InlineKeyboardButton("⌈ ➕ ᴀᴅᴅ ᴄʜᴀɴɴᴇʟ ⌋", callback_data="emperor:fs_add")])
 	# Insert Back button
-	buttons.insert(-1, [InlineKeyboardButton("🔙 Back", callback_data="emperor:dashboard")])
+	buttons.insert(-1, [InlineKeyboardButton("⌈ 🔙 ʙᴀᴄᴋ ⌋", callback_data="emperor:dashboard")])
 	
 	markup = InlineKeyboardMarkup(buttons)
 	
@@ -67,7 +70,8 @@ async def emperor_dashboard_back(client, query):
 
 	await query.answer()
 	text = (
-		"⚙️ **Emperor Dashboard**\n\n"
+		"⌈ ⚙️ ᴇᴍᴘᴇʀᴏʀ ᴘᴀɴᴇʟ ⌋\n\n"
+		"━━━━━━━━━━━━━━\n\n"
 		"Welcome to the management panel.\n"
 		"Use the buttons below to manage bot configuration."
 	)
@@ -88,23 +92,30 @@ async def emperor_fs_manage_channel(client, query):
 	channel_info = next((c for c in channels if c.get("channel_id") == channel_id), None)
 	
 	if not channel_info:
-		await query.message.edit_text("⚠️ Channel not found.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Back", callback_data="emperor:force_sub_main")]]))
+		text = (
+			"⌈ 🚫 ɴᴏᴛ ғᴏᴜɴᴅ ⌋\n\n"
+			"━━━━━━━━━━━━━━\n\n"
+			"Channel not found."
+		)
+		await query.message.edit_text(text, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("⌈ 🔙 ʙᴀᴄᴋ ⌋", callback_data="emperor:force_sub_main")]]))
 		return
 
 	title = channel_info.get("title") or "Unknown"
 	username = channel_info.get("username") or ""
 	
 	text = (
-		"🛠️ **Manage Channel**\n\n"
-		f"**Title**: {title}\n"
-		f"**Username**: @{username}\n"
-		f"**ID**: `{channel_id}`\n\n"
+		"⌈ 🛠️ ᴍᴀɴᴀɢᴇ ᴄʜᴀɴɴᴇʟ ⌋\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		f"Title         {title}\n"
+		f"Username      @{username}\n"
+		f"ID            {channel_id}\n\n"
+		"━━━━━━━━━━━━━━\n\n"
 		"Choose an action below."
 	)
 	
 	markup = InlineKeyboardMarkup([
-		[InlineKeyboardButton("🗑️ Remove", callback_data=f"emperor:fs_remove:{channel_id}")],
-		[InlineKeyboardButton("🔙 Back", callback_data="emperor:force_sub_main")]
+		[InlineKeyboardButton("⌈ 🗑️ ʀᴇᴍᴏᴠᴇ ⌋", callback_data=f"emperor:fs_remove:{channel_id}")],
+		[InlineKeyboardButton("⌈ 🔙 ʙᴀᴄᴋ ⌋", callback_data="emperor:force_sub_main")]
 	])
 	
 	await query.message.edit_text(text, reply_markup=markup)
@@ -125,16 +136,18 @@ async def emperor_fs_remove_channel(client, query):
 	# Go back to main manager
 	channels = await get_force_sub_channels()
 	text = (
-		"🛡️ **Force Sub Manager**\n\n"
-		"Manage required channels for force subscription.\n"
+		"⌈ 🛡️ ꜰᴏʀᴄᴇ ꜱᴜʙ ᴍᴀɴᴀɢᴇʀ ⌋\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"Manage required channels for force subscription.\n\n"
+		"━━━━━━━━━━━━━━\n\n"
 		f"Total channels: {len(channels)}"
 	)
 	if any(c.get("source") == "env" for c in channels):
-		text += "\n\n⚠ Using Environment Fallback Channels"
+		text += "\n\n⚠️ Using Environment Fallback Channels"
 	markup = build_channel_keyboard(channels, "emperor:fs_manage")
 	buttons = list(markup.inline_keyboard)
-	buttons.insert(-1, [InlineKeyboardButton("➕ Add Channel", callback_data="emperor:fs_add")])
-	buttons.insert(-1, [InlineKeyboardButton("🔙 Back", callback_data="emperor:dashboard")])
+	buttons.insert(-1, [InlineKeyboardButton("⌈ ➕ ᴀᴅᴅ ᴄʜᴀɴɴᴇʟ ⌋", callback_data="emperor:fs_add")])
+	buttons.insert(-1, [InlineKeyboardButton("⌈ 🔙 ʙᴀᴄᴋ ⌋", callback_data="emperor:dashboard")])
 	
 	await query.message.edit_text(text, reply_markup=InlineKeyboardMarkup(buttons))
 
@@ -149,14 +162,16 @@ async def emperor_fs_add_channel(client, query):
 	await query.answer()
 	
 	text = (
-		"➕ **Add Force Sub Channel**\n\n"
+		"⌈ ➕ ᴀᴅᴅ ᴄʜᴀɴɴᴇʟ ⌋\n\n"
+		"━━━━━━━━━━━━━━\n\n"
 		"Send the channel ID to add it to the force sub list.\n"
 		"Example: `-1001234567890`\n\n"
+		"━━━━━━━━━━━━━━\n\n"
 		"Make sure the bot is an admin in the channel!"
 	)
 	
 	markup = InlineKeyboardMarkup([
-		[InlineKeyboardButton("❌ Cancel", callback_data="emperor:fs_cancel_add")]
+		[InlineKeyboardButton("⌈ ❌ ᴄᴀɴᴄᴇʟ ⌋", callback_data="emperor:fs_cancel_add")]
 	])
 	
 	msg = await query.message.edit_text(text, reply_markup=markup)
@@ -177,16 +192,18 @@ async def emperor_fs_cancel_add(client, query):
 	# Go back to main manager
 	channels = await get_force_sub_channels()
 	text = (
-		"🛡️ **Force Sub Manager**\n\n"
-		"Manage required channels for force subscription.\n"
+		"⌈ 🛡️ ꜰᴏʀᴄᴇ ꜱᴜʙ ᴍᴀɴᴀɢᴇʀ ⌋\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"Manage required channels for force subscription.\n\n"
+		"━━━━━━━━━━━━━━\n\n"
 		f"Total channels: {len(channels)}"
 	)
 	if any(c.get("source") == "env" for c in channels):
-		text += "\n\n⚠ Using Environment Fallback Channels"
+		text += "\n\n⚠️ Using Environment Fallback Channels"
 	markup = build_channel_keyboard(channels, "emperor:fs_manage")
 	buttons = list(markup.inline_keyboard)
-	buttons.insert(-1, [InlineKeyboardButton("➕ Add Channel", callback_data="emperor:fs_add")])
-	buttons.insert(-1, [InlineKeyboardButton("🔙 Back", callback_data="emperor:dashboard")])
+	buttons.insert(-1, [InlineKeyboardButton("⌈ ➕ ᴀᴅᴅ ᴄʜᴀɴɴᴇʟ ⌋", callback_data="emperor:fs_add")])
+	buttons.insert(-1, [InlineKeyboardButton("⌈ 🔙 ʙᴀᴄᴋ ⌋", callback_data="emperor:dashboard")])
 	
 	await query.message.edit_text(text, reply_markup=InlineKeyboardMarkup(buttons))
 
@@ -206,7 +223,12 @@ async def emperor_fs_text_handler(client, message):
 	try:
 		channel_id = int(message.text.strip())
 	except ValueError:
-		await message.reply("⚠️ Invalid Channel ID. Please provide a valid numeric ID.")
+		text = (
+			"⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
+			"━━━━━━━━━━━━━━\n\n"
+			"Invalid Channel ID. Please provide a valid numeric ID."
+		)
+		await message.reply(text, parse_mode=ParseMode.HTML)
 		return
 		
 	# Try to get channel info to verify bot is admin
@@ -218,18 +240,34 @@ async def emperor_fs_text_handler(client, message):
 		# Ensure bot is admin
 		bot_member = await chat.get_member("me")
 		if bot_member.status.value not in {"administrator", "creator"}:
-			await message.reply("⚠️ Bot is not an admin in that channel.")
+			text = (
+				"⌈ 🚫 ᴀᴄᴄᴇss ᴅᴇɴɪᴇ─ ⌋\n\n"
+				"━━━━━━━━━━━━━━\n\n"
+				"Bot is not an admin in that channel."
+			)
+			await message.reply(text, parse_mode=ParseMode.HTML)
 			return
 			
 	except Exception as e:
-		await message.reply(f"⚠️ Could not verify channel: {e}\nMake sure the bot is an admin.")
+		text = (
+			"⌈ 🚫 ᴠᴇʀɪғɪᴄᴀᴛɪᴏɴ ғᴀɪʟᴇᴅ ⌋\n\n"
+			"━━━━━━━━━━━━━━\n\n"
+			f"Could not verify channel: {e}\n\n"
+			"Make sure the bot is an admin."
+		)
+		await message.reply(text, parse_mode=ParseMode.HTML)
 		return
 		
 	from armada.database.forcesub_channels import add_or_update_channel
 	await add_or_update_channel(channel_id, title=title, username=username)
 	await clear_emperor_state(user.id)
 	
-	await message.reply(f"✅ Channel **{title}** added successfully.")
+	text = (
+		"⌈ ✅ ᴄᴏᴍᴘʟᴇᴛᴇ ⌋\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		f"Channel **{title}** added successfully."
+	)
+	await message.reply(text, parse_mode=ParseMode.HTML)
 	
 	# Update the original message if possible
 	chat_id = state.get("emperor_chat_id")
@@ -239,16 +277,18 @@ async def emperor_fs_text_handler(client, message):
 		try:
 			channels = await get_force_sub_channels()
 			text = (
-				"🛡️ **Force Sub Manager**\n\n"
-				"Manage required channels for force subscription.\n"
+				"⌈ 🛡️ ꜰᴏʀᴄᴇ ꜱᴜʙ ᴍᴀɴᴀɢᴇʀ ⌋\n\n"
+				"━━━━━━━━━━━━━━\n\n"
+				"Manage required channels for force subscription.\n\n"
+				"━━━━━━━━━━━━━━\n\n"
 				f"Total channels: {len(channels)}"
 			)
 			if any(c.get("source") == "env" for c in channels):
-				text += "\n\n⚠ Using Environment Fallback Channels"
+				text += "\n\n⚠️ Using Environment Fallback Channels"
 			markup = build_channel_keyboard(channels, "emperor:fs_manage")
 			buttons = list(markup.inline_keyboard)
-			buttons.insert(-1, [InlineKeyboardButton("➕ Add Channel", callback_data="emperor:fs_add")])
-			buttons.insert(-1, [InlineKeyboardButton("🔙 Back", callback_data="emperor:dashboard")])
+			buttons.insert(-1, [InlineKeyboardButton("⌈ ➕ ᴀᴅᴅ ᴄʜᴀɴɴᴇʟ ⌋", callback_data="emperor:fs_add")])
+			buttons.insert(-1, [InlineKeyboardButton("⌈ 🔙 ʙᴀᴄᴋ ⌋", callback_data="emperor:dashboard")])
 			
 			await client.edit_message_text(chat_id, message_id, text, reply_markup=InlineKeyboardMarkup(buttons))
 		except Exception:

@@ -19,6 +19,8 @@ from armada.utils.stats_helper import get_total_bot_stats, get_emperor_stats
 from datetime import datetime
 from pyrogram.enums import ParseMode
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from typing import cast, Any
+from armada.plugins.start import _proofs_url
 
 
 @bot.on_message(filters.private & filters.regex(r"^⌈ 💰 ʙᴀʟᴀɴᴄᴇ ⌋$"))
@@ -40,13 +42,15 @@ async def nav_balance(client, message):
 
 	text = (
 		"⌈ 💰 ʙᴀʟᴀɴᴄᴇ ⌋\n\n"
-		f"❤️ Hearts : {hearts}\n"
-		f"👀 Eyes   : {eyes}\n\n"
-		f"🏅 Tier   : {tier}\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"💸 Withdraw Progress\n\n"
-		f"Hearts : {hearts} / {req_hearts}\n"
-		f"Eyes   : {eyes} / {req_eyes}"
+		"🪪 Account\n\n"
+		f"❤️ Likes      {hearts:,}\n"
+		f"👀 Views      {eyes:,}\n\n"
+		f"🏅 Tier       {tier}\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"📈 Progress\n\n"
+		f"❤️ Likes      {hearts:,} / {req_hearts:,}\n"
+		f"👀 Views      {eyes:,} / {req_eyes:,}"
 	)
 	await message.reply(text, parse_mode=ParseMode.HTML)
 
@@ -81,14 +85,15 @@ async def nav_referrals(client, message):
 
 	text = (
 		"⌈ 👥 ʀᴇғᴇʀʀᴀʟs ⌋\n\n"
-		"🎯 Progress\n\n"
-		f"├ Referrals: {referrals}\n"
-		f"├ Hearts Earned: {hearts_earned} ❤️\n"
-		f"└ Eyes Earned: {eyes_earned} 👀\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"🎁 Rewards\n\n"
-		f"+{hearts_reward} ❤️ Hearts\n"
-		f"+{eyes_reward} 👀 Eyes\n\n"
+		"📈 Performance\n\n"
+		f"👥 Referrals      {referrals:,}\n"
+		f"❤️ Likes Earned   {hearts_earned:,}\n"
+		f"👀 Views Earned   {eyes_earned:,}\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"🎁 Current Reward\n\n"
+		f"❤️ +{hearts_reward:,} Likes\n"
+		f"👀 +{eyes_reward:,} Views\n\n"
 		"━━━━━━━━━━━━━━\n\n"
 		"🔗 Referral Link\n\n"
 		f"<code>{referral_link}</code>"
@@ -155,8 +160,8 @@ async def nav_withdraw(client, message):
 	if not WITHDRAWALS_ENABLED:
 		text = (
 			"⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋\n\n"
-			"💸 Withdrawal Status\n\n"
 			"━━━━━━━━━━━━━━\n\n"
+			"💸 Withdrawal Status\n\n"
 			"⚠️ <b>Withdrawals are temporarily disabled.</b>\n"
 			"Please contact support or try again later."
 		)
@@ -174,17 +179,18 @@ async def nav_withdraw(client, message):
 	
 	eligible_texts = []
 	if hearts >= req_hearts:
-		eligible_texts.append("❤️ Hearts Available")
+		eligible_texts.append("❤️ Likes Available")
 	if eyes >= req_eyes:
-		eligible_texts.append("👀 Eyes Available")
+		eligible_texts.append("👀 Views Available")
 
 	if not eligible_texts:
 		# Case 1: Neither eligible
 		text = (
 			"⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋\n\n"
+			"━━━━━━━━━━━━━━\n\n"
 			"💸 Withdrawal Status\n\n"
-			f"❤️ Hearts : {hearts} / {req_hearts}\n"
-			f"👀 Eyes   : {eyes} / {req_eyes}\n\n"
+			f"❤️ Likes      {hearts:,} / {req_hearts:,}\n"
+			f"👀 Views      {eyes:,} / {req_eyes:,}\n\n"
 			"━━━━━━━━━━━━━━\n\n"
 			"You are not eligible for withdrawal yet."
 		)
@@ -195,6 +201,7 @@ async def nav_withdraw(client, message):
 	avail_str = "\n".join(eligible_texts)
 	text = (
 		"⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋\n\n"
+		"━━━━━━━━━━━━━━\n\n"
 		"💸 Available Withdrawals\n\n"
 		f"{avail_str}\n\n"
 		"━━━━━━━━━━━━━━\n\n"
@@ -205,9 +212,9 @@ async def nav_withdraw(client, message):
 	buttons = []
 	row = []
 	if hearts >= req_hearts:
-		row.append(InlineKeyboardButton("⌈ ❤️ ʜᴇᴀʀᴛs ⌋", callback_data="withdraw:likes"))
+		row.append(InlineKeyboardButton("⌈ ❤️ ʟɪᴋᴇs ⌋", callback_data="withdraw:likes"))
 	if eyes >= req_eyes:
-		row.append(InlineKeyboardButton("⌈ 👀 ᴇʏᴇs ⌋", callback_data="withdraw:views"))
+		row.append(InlineKeyboardButton("⌈ 👀 ᴠɪᴇᴡs ⌋", callback_data="withdraw:views"))
 	
 	buttons.append(row)
 	buttons.append([InlineKeyboardButton("⌈ ❌ ᴄʟᴏsᴇ ⌋", callback_data="close")])
@@ -216,7 +223,7 @@ async def nav_withdraw(client, message):
 
 
 
-@bot.on_message(filters.private & filters.regex(r"^⌈ 📸 ᴘʀᴏᴏғ ⌋$"))
+@bot.on_message(filters.private & filters.regex(r"^⌈ 📸 ᴘʀᴏᴏғs ⌋$"))
 async def nav_proof(client, message):
 	user = getattr(message, "from_user", None)
 	if not user:
@@ -225,8 +232,13 @@ async def nav_proof(client, message):
 		return
 
 	text = (
-		"⌈ 📸 ᴘʀᴏᴏғ ⌋\n\n"
-		"Withdrawal proofs and payment proofs will appear here."
+		"⌈ 📸 ᴘʀᴏᴏғs ⌋\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"🛡 Verification Feed\n\n"
+		"Recent completed withdrawals and delivery confirmations are published here.\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"Channel\n\n"
+		f"{_proofs_url() or '@proof_channel'}"
 	)
 	await message.reply(text, parse_mode=ParseMode.HTML)
 
@@ -243,7 +255,9 @@ async def nav_stats(client, message):
 	
 	if await is_emperor(user_id):
 		await message.reply(
-			"⌈ 📊 ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋\n\nSelect a category.",
+			"⌈ 📊 ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋\n\n"
+			"━━━━━━━━━━━━━━\n\n"
+			"Select a category.",
 			parse_mode=ParseMode.HTML,
 			reply_markup=InlineKeyboardMarkup(
 				[
@@ -261,10 +275,13 @@ async def nav_stats(client, message):
 		data = await get_total_bot_stats()
 		text = (
 			"⌈ 📊 sᴛᴀᴛs ⌋\n\n"
+			"━━━━━━━━━━━━━━\n\n"
 			f"👥 Users        : {data['total_users']:,}\n"
 			f"👥 Referrals    : {data['total_referrals']:,}\n\n"
-			f"❤️ Distributed : {data['hearts_distributed']:,}\n"
-			f"👀 Distributed : {data['eyes_distributed']:,}\n\n"
+			"━━━━━━━━━━━━━━\n\n"
+			f"❤️ Likes        : {data['hearts_distributed']:,}\n"
+			f"👀 Views        : {data['eyes_distributed']:,}\n\n"
+			"━━━━━━━━━━━━━━\n\n"
 			f"🎲 Bonus Claims : {data['bonus_claims']:,}"
 		)
 		await message.reply(text, parse_mode=ParseMode.HTML)
@@ -284,6 +301,7 @@ async def nav_emperor_panel(client, message):
 
 	text = (
 		"⌈ ⚙️ ᴇᴍᴘᴇʀᴏʀ ᴘᴀɴᴇʟ ⌋\n\n"
+		"━━━━━━━━━━━━━━\n\n"
 		"Welcome to the management panel.\n"
 		"Use the buttons below to manage bot configuration."
 	)
@@ -300,10 +318,13 @@ async def nav_help(client, message):
 
 	help_text = (
 		"⌈ ℹ️ ʜᴇʟᴘ ⌋\n\n"
+		"━━━━━━━━━━━━━━\n\n"
 		"🎲 Daily Bonus\n"
 		"Claim rewards every 24 hours.\n\n"
+		"━━━━━━━━━━━━━━\n\n"
 		"👥 Referrals\n"
 		"Invite users and earn rewards.\n\n"
+		"━━━━━━━━━━━━━━\n\n"
 		"💸 Withdraw\n"
 		"Reach the required thresholds."
 	)

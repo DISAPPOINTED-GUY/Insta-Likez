@@ -43,7 +43,10 @@ async def verify_force_sub_callback(client, query) -> None:
 		return
 
 	try:
-		await finalize_pending_referral(user_id, client=client)
+		res = await finalize_pending_referral(user_id, client=client)
+		if isinstance(res, dict) and res.get("welcome_claimed"):
+			from armada.database.referrals import send_welcome_bonus_screen
+			await send_welcome_bonus_screen(client, user_id)
 	except Exception:
 		logger.exception("[FORCE_SUB] failed to finalize pending referral user=%s", user_id)
 

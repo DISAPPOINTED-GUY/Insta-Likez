@@ -433,10 +433,13 @@ async def send_force_sub_prompt(client, update, channels: list | None = None, te
 		)
 		if text is None:
 			text = (
-				"Access restricted.\n\n"
-				"Join all required channels and press Verify.\n\n"
+				"⌈ 🔒 ᴀᴄᴄᴇss ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
+				"━━━━━━━━━━━━━━\n\n"
+				"🛡 Membership Required\n\n"
+				"Join all required channels to restore access:\n\n"
 				f"{missing_lines}\n\n"
-				f"Missing channels: {count}"
+				"━━━━━━━━━━━━━━\n\n"
+				"Join the channels below, then tap Verify."
 			)
 		buttons = [
 			[InlineKeyboardButton(f"📢 Join {title}", url=url)]
@@ -446,7 +449,10 @@ async def send_force_sub_prompt(client, update, channels: list | None = None, te
 		markup = InlineKeyboardMarkup(buttons)
 		text = str(text or (
 			"⌈ 🔒 ᴀᴄᴄᴇss ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
+			"━━━━━━━━━━━━━━\n\n"
+			"🛡 Membership Required\n\n"
 			f"Join **{count}** required channel{'s' if count != 1 else ''} to restore access.\n\n"
+			"━━━━━━━━━━━━━━\n\n"
 			"Join the channels below, then tap Verify."
 		))
 

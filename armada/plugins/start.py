@@ -92,7 +92,10 @@ async def start_command(client, message):
 
 	await clear_force_sub_prompt(user_id)
 	try:
-		await finalize_pending_referral(user_id, client=client)
+		res = await finalize_pending_referral(user_id, client=client)
+		if isinstance(res, dict) and res.get("welcome_claimed"):
+			from armada.database.referrals import send_welcome_bonus_screen
+			await send_welcome_bonus_screen(client, user_id)
 	except Exception:
 		logger.exception("Failed to finalize pending referral referred=%s", user_id)
 

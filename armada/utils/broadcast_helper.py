@@ -1,4 +1,4 @@
-from typing import Any, Iterable
+from typing import Any, Iterable, cast
 
 from armada.__init__ import FloodWait, asyncio, active_users_collection, channels_collection, logger
 from armada.database.system import record_broadcast_outcome, set_last_broadcast_status
@@ -37,19 +37,76 @@ def _extract_user_id(user: Any) -> int | None:
 	return None
 
 
+async def _invoke_progress_callback(callback: Any, success: int, failed: int, blocked: int) -> None:
+	if not callback or not callable(callback):
+		return
+
+	import inspect
+	is_async = asyncio.iscoroutinefunction(callback) or (
+		hasattr(callback, "__call__") and asyncio.iscoroutinefunction(callback.__call__)
+	)
+
+	accepts_blocked = False
+	sig_inspected = False
+	try:
+		sig = inspect.signature(callback)
+		params = list(sig.parameters.values())
+		has_var_args = any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in params)
+		if has_var_args:
+			accepts_blocked = True
+		else:
+			pos_params = [
+				p for p in params
+				if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+			]
+			if len(pos_params) >= 3:
+				accepts_blocked = True
+		sig_inspected = True
+	except Exception:
+		pass
+
+	if sig_inspected:
+		if accepts_blocked:
+			if is_async:
+				await cast(Any, callback(success, failed, blocked))
+			else:
+				callback(success, failed, blocked)
+		else:
+			if is_async:
+				await cast(Any, callback(success, failed))
+			else:
+				callback(success, failed)
+	else:
+		# Fallback if signature could not be inspected
+		try:
+			if is_async:
+				await cast(Any, callback(success, failed, blocked))
+			else:
+				callback(success, failed, blocked)
+		except TypeError as e:
+			err_str = str(e)
+			if any(msg in err_str for msg in ("positional argument", "takes", "parameter", "given")):
+				if is_async:
+					await cast(Any, callback(success, failed))
+				else:
+					callback(success, failed)
+			else:
+				raise
+
+
 async def _send_broadcast_with_sender(client, users: Iterable[Any], sender, state=None) -> dict:
 	success = 0
 	failed = 0
-	progress_callback = None
-	stop_checker = None
+	blocked = 0
+	progress_callback: Any = None
+	stop_checker: Any = None
 	if isinstance(state, dict):
 		progress_callback = state.get("progress_callback")
 		stop_checker = state.get("stop_checker")
-	if isinstance(state, dict):
 		state["success"] = 0
 		state["failed"] = 0
-		if callable(progress_callback):
-			await progress_callback(success, failed)
+		state["blocked"] = 0
+		await _invoke_progress_callback(progress_callback, success, failed, blocked)
 
 	for user in users:
 		if state:
@@ -58,16 +115,21 @@ async def _send_broadcast_with_sender(client, users: Iterable[Any], sender, stat
 			if hasattr(state, "is_set") and state.is_set():
 				break
 		if callable(stop_checker):
-			if await stop_checker():
-				break
+			if asyncio.iscoroutinefunction(stop_checker) or (
+				hasattr(stop_checker, "__call__") and asyncio.iscoroutinefunction(stop_checker.__call__)
+			):
+				if await cast(Any, stop_checker()):
+					break
+			else:
+				if stop_checker():
+					break
 
 		user_id = _extract_user_id(user)
 		if user_id is None:
 			failed += 1
 			if isinstance(state, dict):
 				state["failed"] = failed
-			if callable(progress_callback):
-				await progress_callback(success, failed)
+			await _invoke_progress_callback(progress_callback, success, failed, blocked)
 			continue
 
 		try:
@@ -76,8 +138,7 @@ async def _send_broadcast_with_sender(client, users: Iterable[Any], sender, stat
 			await record_broadcast_outcome(True)
 			if isinstance(state, dict):
 				state["success"] = success
-			if callable(progress_callback):
-				await progress_callback(success, failed)
+			await _invoke_progress_callback(progress_callback, success, failed, blocked)
 		except FloodWait as e:
 			wait_for = int(getattr(e, "value", 1) or 1)
 			# Sleep in 1s increments so stop/paused flags can be observed during FloodWait
@@ -106,16 +167,22 @@ async def _send_broadcast_with_sender(client, users: Iterable[Any], sender, stat
 				await record_broadcast_outcome(True)
 				if isinstance(state, dict):
 					state["success"] = success
-				if callable(progress_callback):
-					await progress_callback(success, failed)
+				await _invoke_progress_callback(progress_callback, success, failed, blocked)
 			except Exception as retry_error:
 				logger.warning("Broadcast retry failed for %s: %s", user_id, retry_error)
-				failed += 1
+				if _looks_blocked_error(retry_error):
+					try:
+						await mark_user_blocked(int(user_id), reason=type(retry_error).__name__)
+					except Exception:
+						pass
+					blocked += 1
+				else:
+					failed += 1
 				await record_broadcast_outcome(False)
 				if isinstance(state, dict):
 					state["failed"] = failed
-				if callable(progress_callback):
-					await progress_callback(success, failed)
+					state["blocked"] = blocked
+				await _invoke_progress_callback(progress_callback, success, failed, blocked)
 		except Exception as send_error:
 			logger.warning("Broadcast failed for %s: %s", user_id, send_error)
 			if _looks_blocked_error(send_error):
@@ -123,15 +190,17 @@ async def _send_broadcast_with_sender(client, users: Iterable[Any], sender, stat
 					await mark_user_blocked(int(user_id), reason=type(send_error).__name__)
 				except Exception:
 					pass
-			failed += 1
+				blocked += 1
+			else:
+				failed += 1
 			await record_broadcast_outcome(False)
 			if isinstance(state, dict):
 				state["failed"] = failed
-			if callable(progress_callback):
-				await progress_callback(success, failed)
+				state["blocked"] = blocked
+			await _invoke_progress_callback(progress_callback, success, failed, blocked)
 
-	await set_last_broadcast_status("success" if failed == 0 else "failed")
-	return {"success": success, "failed": failed}
+	await set_last_broadcast_status("success" if (failed == 0 and blocked == 0) else "failed")
+	return {"success": success, "failed": failed, "blocked": blocked}
 
 
 async def send_broadcast(client, users: Iterable[Any], message, state=None) -> dict:

@@ -17,7 +17,8 @@ async def dashboard_command(client, message):
 		return
 
 	text = (
-		"⚙️ **Emperor Dashboard**\n\n"
+		"⌈ ⚙️ ᴇᴍᴘᴇʀᴏʀ ᴘᴀɴᴇʟ ⌋\n\n"
+		"━━━━━━━━━━━━━━\n\n"
 		"Welcome to the management panel.\n"
 		"Use the buttons below to manage bot configuration."
 	)

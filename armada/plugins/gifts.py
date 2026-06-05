@@ -51,6 +51,7 @@ async def emperor_gifts_menu(client, callback_query):
 
     text = (
         "⌈ 🎁 ɢɪғᴛs ⌋\n\n"
+        "━━━━━━━━━━━━━━\n\n"
         "Select Distribution Method."
     )
 
@@ -80,6 +81,7 @@ async def gift_command_handler(client, message):
 
     text = (
         "⌈ 🎁 ɢɪғᴛs ⌋\n\n"
+        "━━━━━━━━━━━━━━\n\n"
         "Select Distribution Method."
     )
 
@@ -125,6 +127,7 @@ async def gift_targeted_start(client, callback_query):
 
     text = (
         "⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋\n\n"
+        "━━━━━━━━━━━━━━\n\n"
         "Enter User ID."
     )
     await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
@@ -157,13 +160,14 @@ async def gift_giveaway_start(client, callback_query):
 
     text = (
         "⌈ 🎉 ɢɪᴠᴇᴀᴡᴀʏ ⌋\n\n"
+        "━━━━━━━━━━━━━━\n\n"
         "Select Asset."
     )
 
     markup = InlineKeyboardMarkup([
         [
-            InlineKeyboardButton("⌈ ❤️ ʜᴇᴀʀᴛs ⌋", callback_data="gift:giveaway:asset:likes"),
-            InlineKeyboardButton("⌈ 👀 ᴇʏᴇs ⌋", callback_data="gift:giveaway:asset:views")
+            InlineKeyboardButton("⌈ ❤️ ʟɪᴋᴇs ⌋", callback_data="gift:giveaway:asset:likes"),
+            InlineKeyboardButton("⌈ 👀 ᴠɪᴇᴡs ⌋", callback_data="gift:giveaway:asset:views")
         ],
         [
             InlineKeyboardButton("⌈ ❤️ + 👀 ʙᴏᴛʜ ⌋", callback_data="gift:giveaway:asset:both")
@@ -202,7 +206,13 @@ async def emperor_gift_wizard_handler(client, message):
             updated_at = updated_at.replace(tzinfo=timezone.utc)
         if (datetime.now(timezone.utc) - updated_at).total_seconds() > 1800:
             await async_user_state_collection.delete_one({"user_id": user_id})
-            await message.reply("⏳ <b>Session expired due to inactivity.</b>", parse_mode=ParseMode.HTML)
+            text = (
+                "⌈ 🚫 sᴇssɪᴏɴ ᴇxᴘɪʀᴇᴅ ⌋\n\n"
+                "━━━━━━━━━━━━━━\n\n"
+                "Session expired due to inactivity.\n\n"
+                "Please try again."
+            )
+            await message.reply(text, parse_mode=ParseMode.HTML)
             return
 
     if mode == "gifts_targeted_userid":
@@ -226,13 +236,23 @@ async def handle_targeted_recipient(client, message, state_doc):
     raw_id = message.text.strip()
 
     if not raw_id.isdigit():
-        await message.reply("⚠️ Recipient User ID must be numeric.")
+        text = (
+            "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            "Recipient User ID must be numeric."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         return
 
     recipient_id = int(raw_id)
     recipient_doc = await get_user(recipient_id)
     if not recipient_doc:
-        await message.reply("⚠️ Recipient not found in database. Please enter a valid registered User ID.")
+        text = (
+            "⌈ 🚫 ɴᴏᴛ ғᴏᴜɴᴅ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            "Recipient not found in database. Please enter a valid registered User ID."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         return
 
     await async_user_state_collection.update_one(
@@ -248,14 +268,15 @@ async def handle_targeted_recipient(client, message, state_doc):
 
     text = (
         "⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋\n\n"
+        "━━━━━━━━━━━━━━\n\n"
         f"Recipient: <code>{recipient_id}</code>\n\n"
         "Select Asset."
     )
 
     markup = InlineKeyboardMarkup([
         [
-            InlineKeyboardButton("⌈ ❤️ ʜᴇᴀʀᴛs ⌋", callback_data="gift:targeted:asset:likes"),
-            InlineKeyboardButton("⌈ 👀 ᴇʏᴇs ⌋", callback_data="gift:targeted:asset:views")
+            InlineKeyboardButton("⌈ ❤️ ʟɪᴋᴇs ⌋", callback_data="gift:targeted:asset:likes"),
+            InlineKeyboardButton("⌈ 👀 ᴠɪᴇᴡs ⌋", callback_data="gift:targeted:asset:views")
         ],
         [
             InlineKeyboardButton("⌈ ❤️ + 👀 ʙᴏᴛʜ ⌋", callback_data="gift:targeted:asset:both")
@@ -300,7 +321,8 @@ async def gift_targeted_asset_callback(client, callback_query):
         )
         text = (
             "⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋\n\n"
-            "Enter Hearts amount."
+            "━━━━━━━━━━━━━━\n\n"
+            "Enter Likes amount."
         )
     else:
         await async_user_state_collection.update_one(
@@ -313,9 +335,10 @@ async def gift_targeted_asset_callback(client, callback_query):
                 }
             }
         )
-        label = "Hearts" if asset == "likes" else "Eyes"
+        label = "Likes" if asset == "likes" else "Views"
         text = (
             "⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
             f"Enter {label} amount."
         )
 
@@ -330,17 +353,32 @@ async def handle_targeted_amount(client, message, state_doc):
     raw_amount = message.text.strip()
 
     if not raw_amount.isdigit():
-        await message.reply("⚠️ Amount must be a positive whole number.")
+        text = (
+            "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            "Amount must be a positive whole number."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         return
 
     amount = int(raw_amount)
     if amount <= 0:
-        await message.reply("⚠️ Amount must be greater than zero.")
+        text = (
+            "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            "Amount must be greater than zero."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         return
 
     cap = MAX_GIVEAWAY_HEARTS if asset == "likes" else MAX_GIVEAWAY_EYES
     if amount > cap:
-        await message.reply(f"⚠️ Quantity exceeds maximum configured cap of {cap:,}.")
+        text = (
+            "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            f"Quantity exceeds maximum configured cap of {cap:,}."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         return
 
     await async_user_state_collection.update_one(
@@ -355,7 +393,7 @@ async def handle_targeted_amount(client, message, state_doc):
         }
     )
 
-    type_label = "❤️ Hearts" if asset == "likes" else "👀 Eyes"
+    type_label = "❤️ Likes" if asset == "likes" else "👀 Views"
     await show_targeted_confirmation(message, recipient, type_label, f"{amount:,}")
 
 # ── Targeted Gifting: Hearts Amount (Both) ───────────────────────────────────
@@ -364,16 +402,31 @@ async def handle_targeted_hearts_amount(client, message, state_doc):
     raw_amount = message.text.strip()
 
     if not raw_amount.isdigit():
-        await message.reply("⚠️ Hearts amount must be a positive whole number.")
+        text = (
+            "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            "Likes amount must be a positive whole number."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         return
 
     amount = int(raw_amount)
     if amount <= 0:
-        await message.reply("⚠️ Amount must be greater than zero.")
+        text = (
+            "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            "Amount must be greater than zero."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         return
 
     if amount > MAX_GIVEAWAY_HEARTS:
-        await message.reply(f"⚠️ Hearts exceeds maximum configured cap of {MAX_GIVEAWAY_HEARTS:,}.")
+        text = (
+            "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            f"Likes exceeds maximum configured cap of {MAX_GIVEAWAY_HEARTS:,}."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         return
 
     await async_user_state_collection.update_one(
@@ -389,7 +442,8 @@ async def handle_targeted_hearts_amount(client, message, state_doc):
 
     text = (
         "⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋\n\n"
-        "Enter Eyes amount."
+        "━━━━━━━━━━━━━━\n\n"
+        "Enter Views amount."
     )
     await message.reply(text, parse_mode=ParseMode.HTML)
 
@@ -400,16 +454,31 @@ async def handle_targeted_eyes_amount(client, message, state_doc):
     raw_amount = message.text.strip()
 
     if not raw_amount.isdigit():
-        await message.reply("⚠️ Eyes amount must be a positive whole number.")
+        text = (
+            "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            "Views amount must be a positive whole number."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         return
 
     amount = int(raw_amount)
     if amount <= 0:
-        await message.reply("⚠️ Amount must be greater than zero.")
+        text = (
+            "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            "Amount must be greater than zero."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         return
 
     if amount > MAX_GIVEAWAY_EYES:
-        await message.reply(f"⚠️ Eyes exceeds maximum configured cap of {MAX_GIVEAWAY_EYES:,}.")
+        text = (
+            "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            f"Views exceeds maximum configured cap of {MAX_GIVEAWAY_EYES:,}."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         return
 
     await async_user_state_collection.update_one(
@@ -424,19 +493,18 @@ async def handle_targeted_eyes_amount(client, message, state_doc):
     )
 
     hearts_qty = state_doc["gift_hearts_amount"]
-    await show_targeted_confirmation(message, recipient, "❤️ Hearts + 👀 Eyes", f"Hearts: {hearts_qty:,}\nEyes: {amount:,}")
+    await show_targeted_confirmation(message, recipient, "❤️ Likes + 👀 Views", f"Likes: {hearts_qty:,}\nViews: {amount:,}")
 
 async def show_targeted_confirmation(message, recipient, type_label, amt_label):
     text = (
         "⌈ 🎁 ᴄᴏɴғɪʀᴍ ⌋\n\n"
-        "Recipient\n"
-        f"<code>{recipient}</code>\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "Asset\n"
-        f"{type_label}\n\n"
+        "🎯 Targeted Distribution\n\n"
+        f"👤 Recipient      <code>{recipient}</code>\n"
+        f"📦 Asset          {type_label}\n"
+        f"💰 Amount         {amt_label}\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "Amount\n"
-        f"{amt_label}"
+        "Confirm distribution details."
     )
 
     markup = InlineKeyboardMarkup([
@@ -509,12 +577,13 @@ async def gift_targeted_confirm(client, callback_query):
     # Notify recipient
     notify_parts = []
     if hearts_amount > 0:
-        notify_parts.append(f"❤️ +{hearts_amount:,}")
+        notify_parts.append(f"❤️ +{hearts_amount:,} Likes")
     if eyes_amount > 0:
-        notify_parts.append(f"👀 +{eyes_amount:,}")
+        notify_parts.append(f"👀 +{eyes_amount:,} Views")
 
     notify_text = (
         "⌈ 🎁 ʀᴇᴄᴇɪᴠᴇᴅ ⌋\n\n"
+        "━━━━━━━━━━━━━━\n\n"
         "A reward has been added to your account.\n\n"
         "━━━━━━━━━━━━━━\n\n"
         + "\n".join(notify_parts)
@@ -529,8 +598,12 @@ async def gift_targeted_confirm(client, callback_query):
     await async_user_state_collection.delete_one({"user_id": user_id})
 
     text = (
-        "⌈ ✅ ɢɪғᴛ ᴅɪsᴛʀɪʙᴜᴛᴇᴅ ⌋\n\n"
-        f"Successfully sent rewards to recipient <code>{recipient_id}</code>."
+        "⌈ ✅ ᴄᴏᴍᴘʟᴇᴛᴇ ⌋\n\n"
+        "━━━━━━━━━━━━━━\n\n"
+        f"Successfully sent rewards to recipient.\n\n"
+        "━━━━━━━━━━━━━━\n\n"
+        "Reference\n"
+        f"<code>{recipient_id}</code>"
     )
     await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
     await callback_query.answer("Gift distributed successfully!")
@@ -588,7 +661,8 @@ async def gift_giveaway_asset_callback(client, callback_query):
         )
         text = (
             "⌈ 🎉 ɢɪᴠᴇᴀᴡᴀʏ ⌋\n\n"
-            "Enter Hearts amount."
+            "━━━━━━━━━━━━━━\n\n"
+            "Enter Likes amount."
         )
     else:
         await async_user_state_collection.update_one(
@@ -601,9 +675,10 @@ async def gift_giveaway_asset_callback(client, callback_query):
                 }
             }
         )
-        label = "Hearts" if asset == "likes" else "Eyes"
+        label = "Likes" if asset == "likes" else "Views"
         text = (
             "⌈ 🎉 ɢɪᴠᴇᴀᴡᴀʏ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
             f"Enter {label} amount."
         )
 
@@ -617,17 +692,32 @@ async def handle_giveaway_amount(client, message, state_doc):
     raw_amount = message.text.strip()
 
     if not raw_amount.isdigit():
-        await message.reply("⚠️ Amount must be a positive whole number.")
+        text = (
+            "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            "Amount must be a positive whole number."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         return
 
     amount = int(raw_amount)
     if amount <= 0:
-        await message.reply("⚠️ Amount must be greater than zero.")
+        text = (
+            "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            "Amount must be greater than zero."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         return
 
     cap = MAX_GIVEAWAY_HEARTS if asset == "likes" else MAX_GIVEAWAY_EYES
     if amount > cap:
-        await message.reply(f"⚠️ Quantity exceeds maximum configured cap of {cap:,}.")
+        text = (
+            "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            f"Quantity exceeds maximum configured cap of {cap:,}."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         return
 
     await async_user_state_collection.update_one(
@@ -642,7 +732,7 @@ async def handle_giveaway_amount(client, message, state_doc):
         }
     )
 
-    type_label = "❤️ Hearts" if asset == "likes" else "👀 Eyes"
+    type_label = "❤️ Likes" if asset == "likes" else "👀 Views"
     await show_giveaway_confirmation(message, type_label, f"{amount:,}")
 
 # ── Giveaway: Hearts Amount (Both) ───────────────────────────────────────────
@@ -651,16 +741,31 @@ async def handle_giveaway_hearts_amount(client, message, state_doc):
     raw_amount = message.text.strip()
 
     if not raw_amount.isdigit():
-        await message.reply("⚠️ Hearts amount must be a positive whole number.")
+        text = (
+            "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            "Likes amount must be a positive whole number."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         return
 
     amount = int(raw_amount)
     if amount <= 0:
-        await message.reply("⚠️ Amount must be greater than zero.")
+        text = (
+            "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            "Amount must be greater than zero."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         return
 
     if amount > MAX_GIVEAWAY_HEARTS:
-        await message.reply(f"⚠️ Hearts exceeds maximum configured cap of {MAX_GIVEAWAY_HEARTS:,}.")
+        text = (
+            "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            f"Likes exceeds maximum configured cap of {MAX_GIVEAWAY_HEARTS:,}."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         return
 
     await async_user_state_collection.update_one(
@@ -676,7 +781,8 @@ async def handle_giveaway_hearts_amount(client, message, state_doc):
 
     text = (
         "⌈ 🎉 ɢɪᴠᴇᴀᴡᴀʏ ⌋\n\n"
-        "Enter Eyes amount."
+        "━━━━━━━━━━━━━━\n\n"
+        "Enter Views amount."
     )
     await message.reply(text, parse_mode=ParseMode.HTML)
 
@@ -686,16 +792,31 @@ async def handle_giveaway_eyes_amount(client, message, state_doc):
     raw_amount = message.text.strip()
 
     if not raw_amount.isdigit():
-        await message.reply("⚠️ Eyes amount must be a positive whole number.")
+        text = (
+            "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            "Views amount must be a positive whole number."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         return
 
     amount = int(raw_amount)
     if amount <= 0:
-        await message.reply("⚠️ Amount must be greater than zero.")
+        text = (
+            "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            "Amount must be greater than zero."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         return
 
     if amount > MAX_GIVEAWAY_EYES:
-        await message.reply(f"⚠️ Eyes exceeds maximum configured cap of {MAX_GIVEAWAY_EYES:,}.")
+        text = (
+            "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇ─ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            f"Views exceeds maximum configured cap of {MAX_GIVEAWAY_EYES:,}."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         return
 
     await async_user_state_collection.update_one(
@@ -710,19 +831,17 @@ async def handle_giveaway_eyes_amount(client, message, state_doc):
     )
 
     hearts_qty = state_doc["gift_hearts_amount"]
-    await show_giveaway_confirmation(message, "❤️ Hearts + 👀 Eyes", f"Hearts: {hearts_qty:,}\nEyes: {amount:,}")
+    await show_giveaway_confirmation(message, "❤️ Likes + 👀 Views", f"Likes: {hearts_qty:,}\nViews: {amount:,}")
 
 async def show_giveaway_confirmation(message, type_label, amt_label):
     text = (
         "⌈ 🎁 ᴄᴏɴғɪʀᴍ ⌋\n\n"
-        "Type\n"
-        "Giveaway\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "Asset\n"
-        f"{type_label}\n\n"
+        "🎉 Giveaway Creation\n\n"
+        f"📦 Asset          {type_label}\n"
+        f"💰 Amount         {amt_label}\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "Amount\n"
-        f"{amt_label}"
+        "Confirm giveaway creation."
     )
 
     markup = InlineKeyboardMarkup([
@@ -793,8 +912,8 @@ async def gift_giveaway_confirm(client, callback_query):
         "⌈ 🎉 ɢɪᴠᴇᴀᴡᴀʏ ⌋\n\n"
         "Distribution Key Created.\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        f"❤️ Hearts: {hearts_qty:,}\n"
-        f"👀 Eyes: {eyes_qty:,}\n\n"
+        f"❤️ Likes: {hearts_qty:,}\n"
+        f"👀 Views: {eyes_qty:,}\n\n"
         "━━━━━━━━━━━━━━\n\n"
         "Key\n"
         f"<code>{unique_key}</code>"
@@ -849,6 +968,7 @@ async def user_redeem_entry(client, message):
 
     text = (
         "⌈ 🎁 ʀᴇᴅᴇᴇᴍ ⌋\n\n"
+        "━━━━━━━━━━━━━━\n\n"
         "Enter a distribution key."
     )
     await message.reply(text, parse_mode=ParseMode.HTML)
@@ -882,7 +1002,12 @@ async def user_redeem_key_interceptor(client, message):
     # Look up key
     key_doc = await giveaway_keys_collection.find_one({"key": key_input})
     if not key_doc:
-        await message.reply("⚠️ Invalid distribution key.")
+        text = (
+            "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ᴋᴇʏ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            "The entered distribution key is invalid or does not exist."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         return
 
     # Expiration check
@@ -891,13 +1016,23 @@ async def user_redeem_key_interceptor(client, message):
         if expires_at.tzinfo is None:
             expires_at = expires_at.replace(tzinfo=timezone.utc)
         if datetime.now(timezone.utc) > expires_at:
-            await message.reply("⚠️ This distribution key has expired.")
+            text = (
+                "⌈ 🚫 ᴋᴇʏ ᴇxᴘɪʀᴇᴅ ⌋\n\n"
+                "━━━━━━━━━━━━━━\n\n"
+                "This distribution key has expired."
+            )
+            await message.reply(text, parse_mode=ParseMode.HTML)
             await async_user_state_collection.delete_one({"user_id": user_id})
             return
 
     # Redemption check
     if key_doc.get("redeemed", False):
-        await message.reply("⚠️ This distribution key has already been redeemed.")
+        text = (
+            "⌈ 🚫 ᴀʟʀᴇᴀᴅʏ ʀᴇᴅᴇᴇᴍᴇᴅ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            "This distribution key has already been redeemed."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         await async_user_state_collection.delete_one({"user_id": user_id})
         return
 
@@ -919,7 +1054,12 @@ async def user_redeem_key_interceptor(client, message):
     )
 
     if getattr(result, "modified_count", 0) == 0:
-        await message.reply("⚠️ This distribution key has already been redeemed or expired.")
+        text = (
+            "⌈ 🚫 ᴀʟʀᴇᴀᴅʏ ʀᴇᴅᴇᴇᴍᴇᴅ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            "This distribution key has already been redeemed or expired."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
         await async_user_state_collection.delete_one({"user_id": user_id})
         return
 
@@ -958,14 +1098,14 @@ async def user_redeem_key_interceptor(client, message):
     # Render results
     notify_parts = []
     if hearts_reward > 0:
-        notify_parts.append(f"❤️ +{hearts_reward:,}")
+        notify_parts.append(f"❤️ +{hearts_reward:,} Likes")
     if eyes_reward > 0:
-        notify_parts.append(f"👀 +{eyes_reward:,}")
+        notify_parts.append(f"👀 +{eyes_reward:,} Views")
 
     text = (
         "⌈ 🎁 ʀᴇᴅᴇᴇᴍᴇᴅ ⌋\n\n"
-        "Rewards Added\n\n"
         "━━━━━━━━━━━━━━\n\n"
+        "Rewards Added\n\n"
         + "\n".join(notify_parts)
     )
     await message.reply(text, parse_mode=ParseMode.HTML)

@@ -21,6 +21,7 @@ async def _ensure_doc() -> None:
 				"paused": False,
 				"sent": 0,
 				"failed": 0,
+				"blocked": 0,
 				"total": 0,
 				"panel_chat_id": None,
 				"panel_message_id": None,
@@ -37,13 +38,14 @@ async def get_broadcast_state() -> dict:
 	broadcast_state_collection = _get_collection()
 	doc = await broadcast_state_collection.find_one({"_id": BROADCAST_DOC_ID}, {"_id": 0})
 	if not doc:
-		return {"running": False, "stop": False, "paused": False, "sent": 0, "failed": 0, "total": 0}
+		return {"running": False, "stop": False, "paused": False, "sent": 0, "failed": 0, "blocked": 0, "total": 0}
 	return {
 		"running": bool(doc.get("running", False)),
 		"stop": bool(doc.get("stop", False)),
 		"paused": bool(doc.get("paused", False)),
 		"sent": int(doc.get("sent", 0)),
 		"failed": int(doc.get("failed", 0)),
+		"blocked": int(doc.get("blocked", 0)),
 		"total": int(doc.get("total", 0)),
 		"panel_chat_id": doc.get("panel_chat_id"),
 		"panel_message_id": doc.get("panel_message_id"),
@@ -64,6 +66,7 @@ async def start_broadcast() -> None:
 				"paused": False,
 				"sent": 0,
 				"failed": 0,
+				"blocked": 0,
 				"total": 0,
 				"panel_chat_id": None,
 				"panel_message_id": None,
@@ -75,7 +78,7 @@ async def start_broadcast() -> None:
 	)
 
 
-async def update_broadcast_progress(sent: int, failed: int) -> None:
+async def update_broadcast_progress(sent: int, failed: int, blocked: int = 0) -> None:
 	await _ensure_doc()
 	broadcast_state_collection = _get_collection()
 	await broadcast_state_collection.update_one(
@@ -84,6 +87,7 @@ async def update_broadcast_progress(sent: int, failed: int) -> None:
 			"$set": {
 				"sent": int(sent),
 				"failed": int(failed),
+				"blocked": int(blocked),
 				"updated_at": datetime.now(timezone.utc),
 			}
 		},
@@ -136,7 +140,7 @@ async def set_broadcast_stop(stop: bool = True) -> None:
 	)
 
 
-async def finish_broadcast(sent: int, failed: int) -> None:
+async def finish_broadcast(sent: int, failed: int, blocked: int = 0) -> None:
 	await _ensure_doc()
 	broadcast_state_collection = _get_collection()
 	await broadcast_state_collection.update_one(
@@ -147,6 +151,7 @@ async def finish_broadcast(sent: int, failed: int) -> None:
 				"stop": False,
 				"sent": int(sent),
 				"failed": int(failed),
+				"blocked": int(blocked),
 				"updated_at": datetime.now(timezone.utc),
 			}
 		},

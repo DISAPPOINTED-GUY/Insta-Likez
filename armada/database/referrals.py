@@ -265,26 +265,12 @@ async def finalize_pending_referral(referred_user_id: int, client=None) -> dict 
 			pass
 
 	# 6. Welcome bonus for referred user (if not already claimed)
-	welcome_claimed = bool(referred_user_doc.get("welcome_bonus_claimed", False))
-	if not welcome_claimed:
+	welcome_bonus_claimed = False
+	welcome_claimed_db = bool(referred_user_doc.get("welcome_bonus_claimed", False))
+	if not welcome_claimed_db:
 		if await claim_user_welcome_bonus(referred_user_id, 20, 200):
 			await increment_distributed_stats(20, 200)
-			if client is not None:
-				try:
-					welcome_text = (
-						"⌈ 🎁 ᴡᴇʟᴄᴏᴍᴇ ʙᴏɴᴜs ⌋\n\n"
-						"+20 ❤️\n"
-						"+200 👀\n\n"
-						"━━━━━━━━━━━━━━\n\n"
-						f"❤️ Hearts: {int(referred_user_doc.get('hearts', 0) or 0) + 20}\n"
-						f"👀 Eyes: {int(referred_user_doc.get('eyes', 0) or 0) + 200}"
-					)
-					welcome_msg = await client.send_message(referred_user_id, welcome_text, parse_mode=ParseMode.HTML)
-					if welcome_msg:
-						from armada.database.daily_bonus import send_bonus_jackpot_reaction
-						await send_bonus_jackpot_reaction(client, referred_user_id, welcome_msg.id)
-				except Exception:
-					pass
+			welcome_bonus_claimed = True
 
 	await clear_pending_referral(referred_user_id)
 
@@ -292,4 +278,24 @@ async def finalize_pending_referral(referred_user_id: int, client=None) -> dict 
 		"referrer_id": referrer_id,
 		"referred_user_id": referred_user_id,
 		"reward": hearts_reward,
+		"welcome_claimed": welcome_bonus_claimed,
 	}
+
+
+async def send_welcome_bonus_screen(client, user_id: int):
+	text = (
+		"⌈ 🎁 ᴡᴇʟᴄᴏᴍᴇ ⌋\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"🪪 Account Activated\n\n"
+		"❤️ Likes      +20\n"
+		"👀 Views      +200\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"Starter balance has been added."
+	)
+	try:
+		welcome_msg = await client.send_message(user_id, text, parse_mode=ParseMode.HTML)
+		if welcome_msg:
+			from armada.database.daily_bonus import send_bonus_jackpot_reaction
+			await send_bonus_jackpot_reaction(client, user_id, welcome_msg.id)
+	except Exception:
+		pass

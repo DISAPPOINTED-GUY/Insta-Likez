@@ -176,23 +176,23 @@ async def _render_cooldown_notice(client, *, user_id: int, chat_id: int | None, 
 		return False
 
 
-def format_cooldown_message(remaining_seconds: int) -> str:
+def format_cooldown_message(remaining_seconds: int, strike_level: int = 1) -> str:
 	duration = _format_cooldown_duration(remaining_seconds)
 	return (
-		"⚠️ COMMAND COOLDOWN ACTIVE\n\n"
-		"**Spam detected.**\n"
-		"You're temporarily rate limited.\n\n"
-		f"⏳ Time Left: {duration}\n"
-		"📈 Next violation escalates punishment.\n\n"
-		"Try touching grass for a moment 💀"
+		"⌈ 🚫 ᴀᴄᴄᴇss ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"🛡 Rate Limit Active\n\n"
+		"Spam detected. Operational access has been temporarily suspended.\n\n"
+		f"⏳ Time Left      {duration}\n"
+		f"📈 Level          {strike_level}"
 	)
 
 
 def format_cooldown_lifted_message() -> str:
 	return (
-		"⚡ Cooldown lifted\n\n"
-		"You can use the bot again.\n\n"
-		"Try not to fight the command buttons this time 😭"
+		"⌈ ⚡ ᴀᴄᴄᴇss ʀᴇsᴛᴏʀᴇᴅ ⌋\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"Cooldown lifted. You can use the bot again."
 	)
 
 
@@ -201,7 +201,12 @@ async def publish_cooldown_notice(client, update, user_id: int, remaining_second
 	chat_id = getattr(chat, "id", None)
 	if remaining_seconds is None:
 		remaining_seconds = await get_current_cooldown_remaining(int(user_id))
-	text = format_cooldown_message(int(remaining_seconds))
+	
+	async with _STATE_LOCK:
+		state = _ensure_state(int(user_id))
+		strike = int(state.get("strike_level", 1) or 1)
+	
+	text = format_cooldown_message(int(remaining_seconds), strike)
 	return await _render_cooldown_notice(client, user_id=int(user_id), chat_id=int(chat_id) if chat_id is not None else None, text=text, force=force, message=None)
 
 
@@ -210,7 +215,12 @@ async def refresh_cooldown_notice(client, message, user_id: int) -> bool:
 	if remaining_seconds <= 0:
 		await clear_cooldown_notice(int(user_id))
 		return False
-	text = format_cooldown_message(int(remaining_seconds))
+	
+	async with _STATE_LOCK:
+		state = _ensure_state(int(user_id))
+		strike = int(state.get("strike_level", 1) or 1)
+		
+	text = format_cooldown_message(int(remaining_seconds), strike)
 	return await _render_cooldown_notice(client, user_id=int(user_id), chat_id=int(getattr(getattr(message, "chat", None), "id", 0) or 0), text=text, force=True, message=message)
 
 

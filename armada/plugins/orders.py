@@ -5,7 +5,7 @@ from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from armada.__init__ import bot, filters, logger, orders_collection, users_collection
 from armada.utils.access_gate import enforce_access
 from armada.utils.formatters import _format_ist_datetime
-from armada.utils.ui_labels import BTN_CLOSE
+from armada.utils.ui_labels import BTN_CLOSE, BTN_BACK, BTN_REFRESH, BTN_PREV, BTN_NEXT
 
 
 # =========================
@@ -87,11 +87,11 @@ async def _render_orders_page(user_id: int, page: int = 1) -> tuple[str, InlineK
     if total_orders == 0:
         text = (
             "⌈ 📦 ᴏʀᴅᴇʀs ⌋\n\n"
-            "No orders found.\n\n"
             "━━━━━━━━━━━━━━\n\n"
-            "Withdrawals will appear here once created."
+            "No orders are available for this account.\n\n"
+            "Create a withdrawal request to begin tracking activity."
         )
-        markup = InlineKeyboardMarkup([[InlineKeyboardButton("⌈ ❌ ᴄʟᴏsᴇ ⌋", callback_data="close")]])
+        markup = InlineKeyboardMarkup([[InlineKeyboardButton(BTN_CLOSE, callback_data="close")]])
         return text, markup
 
     # Calculate pages
@@ -124,15 +124,14 @@ async def _render_orders_page(user_id: int, page: int = 1) -> tuple[str, InlineK
     # Format message text
     text = (
         "⌈ 📦 ᴏʀᴅᴇʀs ⌋\n\n"
+        "━━━━━━━━━━━━━━\n\n"
         "Summary\n\n"
+        f"📦 Total Orders   {total_orders:,}\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "📦 Total Orders\n"
-        f"{total_orders}\n\n"
-        "━━━━━━━━━━━━━━\n\n"
-        f"🟢 Completed\n{completed}\n\n"
-        f"🔵 Processing\n{processing}\n\n"
-        f"🟡 Pending\n{pending}\n\n"
-        f"🔴 Failed\n{failed}\n\n"
+        f"🟢 Completed      {completed:,}\n"
+        f"🔵 Processing     {processing:,}\n"
+        f"🟡 Pending        {pending:,}\n"
+        f"🔴 Failed         {failed:,}\n\n"
         "━━━━━━━━━━━━━━\n\n"
         f"Page {page} / {total_pages}"
     )
@@ -154,14 +153,14 @@ async def _render_orders_page(user_id: int, page: int = 1) -> tuple[str, InlineK
     # Add navigation buttons row
     nav_row = []
     if page > 1:
-        nav_row.append(InlineKeyboardButton("⌈ ◀️ ᴘʀᴇᴠ ⌋", callback_data=f"orders:list:{page - 1}"))
+        nav_row.append(InlineKeyboardButton(BTN_PREV, callback_data=f"orders:list:{page - 1}"))
     if page < total_pages:
-        nav_row.append(InlineKeyboardButton("⌈ ▶️ ɴᴇxᴛ ⌋", callback_data=f"orders:list:{page + 1}"))
+        nav_row.append(InlineKeyboardButton(BTN_NEXT, callback_data=f"orders:list:{page + 1}"))
     if nav_row:
         keyboard_buttons.append(nav_row)
 
     # Add close button
-    keyboard_buttons.append([InlineKeyboardButton("⌈ ❌ ᴄʟᴏsᴇ ⌋", callback_data="close")])
+    keyboard_buttons.append([InlineKeyboardButton(BTN_CLOSE, callback_data="close")])
     markup = InlineKeyboardMarkup(keyboard_buttons)
     
     return text, markup
@@ -176,19 +175,23 @@ async def _render_order_details(user_id: int, order_id: str, page: int) -> tuple
     
     # Security check: Must exist and belong to the requesting user
     if not order or int(order.get("user_id", 0)) != int(user_id):
-        text = "Order not found."
+        text = (
+            "⌈ 🚫 ɴᴏᴛ ғᴏᴜɴᴅ ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            "The requested order could not be located."
+        )
         markup = InlineKeyboardMarkup([
-            [InlineKeyboardButton("⌈ ◀️ ʙᴀᴄᴋ ⌋", callback_data=f"orders:list:{page}")],
-            [InlineKeyboardButton("⌈ ❌ ᴄʟᴏsᴇ ⌋", callback_data="close")]
+            [InlineKeyboardButton(BTN_BACK, callback_data=f"orders:list:{page}")],
+            [InlineKeyboardButton(BTN_CLOSE, callback_data="close")]
         ])
         return text, markup
 
     # Parse fields supporting legacy format
     raw_asset = str(order.get("asset") or order.get("type") or "").lower()
     if "like" in raw_asset or "heart" in raw_asset:
-        asset_display = "❤️ Hearts"
+        asset_display = "❤️ Likes"
     elif "view" in raw_asset or "eye" in raw_asset:
-        asset_display = "👀 Eyes"
+        asset_display = "👀 Views"
     else:
         asset_display = "⚪ Unknown"
 
@@ -198,17 +201,10 @@ async def _render_order_details(user_id: int, order_id: str, page: int) -> tuple
     text_lines = [
         "⌈ 📦 ᴏʀᴅᴇʀ ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "Order ID\n"
-        f"{order_id}\n\n"
-        "━━━━━━━━━━━━━━\n\n"
-        "Asset\n"
-        f"{asset_display}\n\n"
-        "━━━━━━━━━━━━━━\n\n"
-        "Quantity\n"
-        f"{order.get('quantity', 0)}\n\n"
-        "━━━━━━━━━━━━━━\n\n"
-        "Status\n"
-        f"{status_display}\n"
+        f"Order ID      {order_id}\n"
+        f"Asset         {asset_display}\n"
+        f"Quantity      {order.get('quantity', 0):,}\n"
+        f"Status        {status_display}\n"
     ]
 
     # Dynamically display Created field if available
@@ -218,8 +214,7 @@ async def _render_order_details(user_id: int, order_id: str, page: int) -> tuple
         relative_age = _get_relative_time_string(created_at_raw)
         text_lines.append(
             "━━━━━━━━━━━━━━\n\n"
-            "Created\n"
-            f"{created_at_str} {relative_age}\n"
+            f"Created       {created_at_str} {relative_age}\n"
         )
 
     # Dynamically display Last Updated field if available
@@ -228,8 +223,7 @@ async def _render_order_details(user_id: int, order_id: str, page: int) -> tuple
         updated_at_str = _format_ist_datetime(updated_at_raw)
         text_lines.append(
             "━━━━━━━━━━━━━━\n\n"
-            "Last Updated\n"
-            f"{updated_at_str}\n"
+            f"Last Updated  {updated_at_str}\n"
         )
 
     # Dynamically display Status History newest entry if available
@@ -244,8 +238,8 @@ async def _render_order_details(user_id: int, order_id: str, page: int) -> tuple
                 text_lines.append(
                     "━━━━━━━━━━━━━━\n\n"
                     "Last Update\n\n"
-                    f"{h_status}\n"
-                    f"{h_time_str}\n"
+                    f"Status        {h_status}\n"
+                    f"Time          {h_time_str}\n"
                 )
         except Exception:
             pass
@@ -255,10 +249,10 @@ async def _render_order_details(user_id: int, order_id: str, page: int) -> tuple
     # Keyboard layout
     markup = InlineKeyboardMarkup([
         [
-            InlineKeyboardButton("⌈ 🔄 ʀᴇғʀᴇsʜ ⌋", callback_data=f"orders:refresh:{order_id}:{page}"),
-            InlineKeyboardButton("⌈ ◀️ ʙᴀᴄᴋ ⌋", callback_data=f"orders:list:{page}")
+            InlineKeyboardButton(BTN_REFRESH, callback_data=f"orders:refresh:{order_id}:{page}"),
+            InlineKeyboardButton(BTN_BACK, callback_data=f"orders:list:{page}")
         ],
-        [InlineKeyboardButton("⌈ ❌ ᴄʟᴏsᴇ ⌋", callback_data="close")]
+        [InlineKeyboardButton(BTN_CLOSE, callback_data="close")]
     ])
 
     return text, markup

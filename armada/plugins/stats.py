@@ -6,7 +6,7 @@ from armada.utils.auth import is_emperor
 from armada.utils.access_gate import enforce_access
 from armada.utils.stats_helper import get_total_bot_stats, get_emperor_stats
 from armada.utils.formatters import format_total_bot_stats
-from armada.utils.ui_labels import BTN_CLOSE
+from armada.utils.ui_labels import BTN_CLOSE, BTN_BACK, BTN_REFRESH
 from armada.utils.ui_transition import pulse_ui
 from armada.utils.panel_client import PanelClient
 
@@ -56,7 +56,7 @@ async def stats_command(client, message):
             parse_mode=ParseMode.HTML,
             reply_markup=InlineKeyboardMarkup(
                 [
-                    [InlineKeyboardButton("🔄 Refresh", callback_data="stats")],
+                    [InlineKeyboardButton(BTN_REFRESH, callback_data="stats")],
                     [InlineKeyboardButton(BTN_CLOSE, callback_data="close")],
                 ]
             ),
@@ -64,7 +64,9 @@ async def stats_command(client, message):
         return
 
     await message.reply(
-        "⌈ 📊 ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋\n\nSelect a category.",
+        "⌈ 📊 ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋\n\n"
+        "━━━━━━━━━━━━━━\n\n"
+        "Select a category.",
         parse_mode=ParseMode.HTML,
         reply_markup=get_emperor_stats_markup(),
     )
@@ -87,8 +89,8 @@ async def stats_normal_refresh_callback(client, callback_query):
             parse_mode=ParseMode.HTML,
             reply_markup=InlineKeyboardMarkup(
                 [
-                [InlineKeyboardButton("🔄 Refresh", callback_data="stats:total")],
-                [InlineKeyboardButton("🧹 Cleanup Users", callback_data="stats:users")],
+                    [InlineKeyboardButton(BTN_REFRESH, callback_data="stats:total")],
+                    [InlineKeyboardButton("⌈ 🧹 ᴄʟᴇᴀɴᴜᴘ ⌋", callback_data="stats:users")],
                     [InlineKeyboardButton(BTN_CLOSE, callback_data="close")],
                 ]
             ),
@@ -110,7 +112,9 @@ async def stats_menu_callback(client, callback_query):
 
     try:
         await callback_query.message.edit_text(
-            "⌈ 📊 ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋\n\nSelect a category.",
+            "⌈ 📊 ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            "Select a category.",
             parse_mode=ParseMode.HTML,
             reply_markup=get_emperor_stats_markup(),
         )
@@ -135,19 +139,19 @@ async def stats_bot_callback(client, callback_query):
 
     text = (
         "⌈ 🤖 ʙᴏᴛ ⌋\n\n"
-        "Community Overview\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        f"👥 Users\n{data.get('total_users_count', 0):,}\n\n"
-        f"👥 Referrals\n{data.get('total_referrals', 0):,}\n\n"
-        f"🎲 Bonus Claims\n{data.get('bonus_claims', 0):,}\n\n"
-        f"📦 Orders\n{total_orders:,}\n\n"
+        "👥 Community Overview\n\n"
+        f"👥 Users          {data.get('total_users_count', 0):,}\n"
+        f"👥 Referrals      {data.get('total_referrals', 0):,}\n"
+        f"🎲 Bonus Claims   {data.get('bonus_claims', 0):,}\n"
+        f"📦 Orders         {total_orders:,}\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "Economy\n\n"
-        f"❤️ Hearts Distributed\n{data.get('hearts_distributed', 0):,}\n\n"
-        f"👀 Eyes Distributed\n{data.get('eyes_distributed', 0):,}\n\n"
+        "💰 Economy\n\n"
+        f"❤️ Likes Distributed   {data.get('hearts_distributed', 0):,}\n"
+        f"👀 Views Distributed   {data.get('eyes_distributed', 0):,}\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "Activity\n\n"
-        f"📈 Conversion Rate\n{conversion_rate}%\n"
+        "📈 Activity\n\n"
+        f"📈 Conversion Rate     {conversion_rate}%\n"
     )
 
     try:
@@ -157,8 +161,8 @@ async def stats_bot_callback(client, callback_query):
             reply_markup=InlineKeyboardMarkup(
                 [
                     [
-                        InlineKeyboardButton("⌈ 🔙 ʙᴀᴄᴋ ⌋", callback_data="stats:menu"),
-                        InlineKeyboardButton("⌈ 🔄 ʀᴇғʀᴇsʜ ⌋", callback_data="stats:bot"),
+                        InlineKeyboardButton(BTN_BACK, callback_data="stats:menu"),
+                        InlineKeyboardButton(BTN_REFRESH, callback_data="stats:bot"),
                     ],
                     [
                         InlineKeyboardButton(BTN_CLOSE, callback_data="close")
@@ -240,7 +244,7 @@ async def stats_panel_callback(client, callback_query):
     failed = await orders_collection.count_documents({"status": {"$in": ["Failed", "Canceled", "Cancelled"]}})
 
     # 5. Format display sections
-    text_lines = ["⌈ ⚡ ᴘᴀɴᴇʟ ⌋\n\n"]
+    text_lines = ["⌈ ⚡ ᴘᴀɴᴇʟ ⌋\n\n", "━━━━━━━━━━━━━━\n\n"]
 
     if api_available:
         currency = balance_res.get("currency", "$")
@@ -251,60 +255,66 @@ async def stats_panel_callback(client, callback_query):
         balance_val = balance_res.get("balance", "0.00")
 
         text_lines.append(
-            "Panel Balance\n\n"
-            f"💰 Balance\n{currency}{balance_val}\n\n"
+            "💰 Panel Balance\n\n"
+            f"💰 Balance        {currency}{balance_val}\n\n"
+            "━━━━━━━━━━━━━━\n\n"
         )
 
-        # Hearts Service Section
+        # Likes Service Section
         if likes_service_id:
-            text_lines.append("━━━━━━━━━━━━━━\n\n❤️ Hearts Service\n\n")
+            text_lines.append("❤️ Likes Service\n\n")
             if hearts_service:
                 text_lines.append(
-                    f"ID: {likes_service_id}\n\n"
-                    f"Rate: {hearts_service.get('rate')}\n\n"
-                    f"Min: {hearts_service.get('min')}\n"
-                    f"Max: {hearts_service.get('max')}\n\n"
+                    f"🆔 ID             {likes_service_id}\n"
+                    f"💵 Rate           {hearts_service.get('rate')}\n"
+                    f"📉 Min            {hearts_service.get('min')}\n"
+                    f"📈 Max            {hearts_service.get('max')}\n\n"
                 )
             else:
                 text_lines.append(
-                    f"ID: {likes_service_id}\n\n"
-                    "Not Found\n\n"
+                    f"🆔 ID             {likes_service_id}\n"
+                    "⚠️ Status          Not Found\n\n"
                 )
+            text_lines.append("━━━━━━━━━━━━━━\n\n")
 
-        # Eyes Service Section
+        # Views Service Section
         if views_service_id:
-            text_lines.append("━━━━━━━━━━━━━━\n\n👀 Eyes Service\n\n")
+            text_lines.append("👀 Views Service\n\n")
             if eyes_service:
                 text_lines.append(
-                    f"ID: {views_service_id}\n\n"
-                    f"Rate: {eyes_service.get('rate')}\n\n"
-                    f"Min: {eyes_service.get('min')}\n"
-                    f"Max: {eyes_service.get('max')}\n\n"
+                    f"🆔 ID             {views_service_id}\n"
+                    f"💵 Rate           {eyes_service.get('rate')}\n"
+                    f"📉 Min            {eyes_service.get('min')}\n"
+                    f"📈 Max            {eyes_service.get('max')}\n\n"
                 )
             else:
                 text_lines.append(
-                    f"ID: {views_service_id}\n\n"
-                    "Not Found\n\n"
+                    f"🆔 ID             {views_service_id}\n"
+                    "⚠️ Status          Not Found\n\n"
                 )
+            text_lines.append("━━━━━━━━━━━━━━\n\n")
     else:
-        text_lines.append("Panel API Unavailable\n\n")
+        text_lines.append(
+            "⚠️ Panel API\n\n"
+            "API Status        Unavailable\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+        )
 
     # Local Orders Section
     text_lines.append(
+        "📦 Local Orders\n\n"
+        f"⏳ Pending        {pending}\n"
+        f"⚙️ Processing     {processing}\n"
+        f"✅ Completed      {completed}\n"
+        f"❌ Failed         {failed}\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "Local Orders\n\n"
-        f"Pending: {pending}\n\n"
-        f"Processing: {processing}\n\n"
-        f"Completed: {completed}\n\n"
-        f"Failed: {failed}\n\n"
     )
 
     # Liability Section
     text_lines.append(
-        "━━━━━━━━━━━━━━\n\n"
-        "Outstanding Liability\n\n"
-        f"❤️ Hearts\n{total_hearts_balance:,}\n\n"
-        f"👀 Eyes\n{total_eyes_balance:,}"
+        "📈 Outstanding Liability\n\n"
+        f"❤️ Likes          {total_hearts_balance:,}\n"
+        f"👀 Views          {total_eyes_balance:,}"
     )
 
     text = "".join(text_lines)
@@ -316,8 +326,8 @@ async def stats_panel_callback(client, callback_query):
             reply_markup=InlineKeyboardMarkup(
                 [
                     [
-                        InlineKeyboardButton("⌈ 🔙 ʙᴀᴄᴋ ⌋", callback_data="stats:menu"),
-                        InlineKeyboardButton("⌈ 🔄 ʀᴇғʀᴇsʜ ⌋", callback_data="stats:panel"),
+                        InlineKeyboardButton(BTN_BACK, callback_data="stats:menu"),
+                        InlineKeyboardButton(BTN_REFRESH, callback_data="stats:panel"),
                     ],
                     [
                         InlineKeyboardButton(BTN_CLOSE, callback_data="close")

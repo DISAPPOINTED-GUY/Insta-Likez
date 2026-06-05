@@ -26,7 +26,9 @@ def _format_ist_datetime(value) -> str:
 	try:
 		if getattr(value, "tzinfo", None) is None:
 			value = value.replace(tzinfo=timezone.utc)
-		return value.astimezone(IST).strftime("%d %b %Y %H:%M IST")
+		local_dt = value.astimezone(IST)
+		time_str = local_dt.strftime("%I:%M %p").lstrip('0')
+		return local_dt.strftime(f"%d %b %Y, {time_str} IST")
 	except Exception:
 		return str(value)
 
@@ -35,17 +37,22 @@ def format_global_stats(data) -> str:
 	data = data or {}
 	return "\n".join(
 		[
-			"**⚡ Armada System Stats**",
+			"⌈ ⚡ ᴀʀᴍᴀᴅᴀ sʏsᴛᴇᴍ sᴛᴀᴛs ⌋",
 			"",
-			f"**👤 Total Users: {_as_int(data.get('total_users', 0)):,}**",
-			f"**⚡ Active Users: {_as_int(data.get('active_users', 0)):,}**",
+			"━━━━━━━━━━━━━━",
 			"",
-			f"**🔎 Successful Lookups: {_as_int(data.get('total_fetched', 0)):,}**",
-			f"**🧹 Deleted Users: {_as_int(data.get('deleted_users', 0)):,}**",
-			f"**📭 Unreachable Users: {_as_int(data.get('unreachable_users', 0)):,}**",
+			f"👤 Total Users: {_as_int(data.get('total_users', 0)):,}",
+			f"⚡ Active Users: {_as_int(data.get('active_users', 0)):,}",
 			"",
-			f"**📈 Broadcast Health: {float(data.get('broadcast_health', 0.0) or 0.0):.2f}%**",
-			f"**🕒 Last Cleanup: {_format_ist_datetime(data.get('last_cleanup_at'))}**",
+			"━━━━━━━━━━━━━━",
+			"",
+			f"🧹 Deleted Users: {_as_int(data.get('deleted_users', 0)):,}",
+			f"📭 Unreachable Users: {_as_int(data.get('unreachable_users', 0)):,}",
+			"",
+			"━━━━━━━━━━━━━━",
+			"",
+			f"📈 Broadcast Health: {float(data.get('broadcast_health', 0.0) or 0.0):.2f}%",
+			f"🕒 Last Cleanup: {_format_ist_datetime(data.get('last_cleanup_at'))}",
 		]
 	)
 
@@ -57,16 +64,16 @@ def format_total_bot_stats(data) -> str:
 	hearts_distributed = _as_int(data.get("hearts_distributed", 0))
 	eyes_distributed = _as_int(data.get("eyes_distributed", 0))
 	bonus_claims = _as_int(data.get("bonus_claims", 0))
-	return "\n".join(
-		[
-			"⌈ 📊 sᴛᴀᴛs ⌋",
-			"",
-			f"👥 Users        : {total_users:,}",
-			f"👥 Referrals    : {total_referrals:,}\n",
-			f"❤️ Distributed : {hearts_distributed:,}",
-			f"👀 Distributed : {eyes_distributed:,}\n",
-			f"🎲 Bonus Claims : {bonus_claims:,}",
-		]
+	return (
+		"⌈ 📊 sᴛᴀᴛs ⌋\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"👥 Users        " + f"{total_users:,}\n"
+		"👥 Referrals    " + f"{total_referrals:,}\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"❤️ Likes        " + f"{hearts_distributed:,}\n"
+		"👀 Views        " + f"{eyes_distributed:,}\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"🎲 Bonus Claims " + f"{bonus_claims:,}"
 	)
 
 
@@ -88,15 +95,22 @@ def format_user_stats_panel(data) -> str:
 		[
 			"⌈ ⚙️ ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋",
 			"",
+			"━━━━━━━━━━━━━━",
+			"",
 			f"👥 Total Users   : {total_users:,}",
 			f"🧍 Normal Users  : {normal_users:,}",
-			f"⚡ Active Users  : {active_users:,}\n",
-			f"👥 Referrals     : {total_referrals:,}\n",
-			f"❤️ Distributed   : {hearts_distributed:,}",
-			f"👀 Distributed   : {eyes_distributed:,}\n",
+			f"⚡ Active Users  : {active_users:,}",
+			f"👥 Referrals     : {total_referrals:,}",
+			"",
+			"━━━━━━━━━━━━━━",
+			"",
+			f"❤️ Likes         : {hearts_distributed:,}",
+			f"👀 Views         : {eyes_distributed:,}",
 			f"🎲 Bonus Claims  : {bonus_claims:,}",
-			f"💸 Withdrawals   : {total_withdrawals:,}\n",
-			"━━━━━━━━━━━━━━\n",
+			f"💸 Withdrawals   : {total_withdrawals:,}",
+			"",
+			"━━━━━━━━━━━━━━",
+			"",
 			f"📈 Conversion    : {conversion_rate}%",
 			f"🕒 Uptime        : {uptime_days} Days",
 		]

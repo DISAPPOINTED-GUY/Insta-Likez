@@ -6,7 +6,7 @@ def get_persistent_keyboard(is_emperor: bool = False) -> ReplyKeyboardMarkup:
 	buttons = [
 		[KeyboardButton("⌈ 💰 ʙᴀʟᴀɴᴄᴇ ⌋"), KeyboardButton("⌈ 👥 ʀᴇғᴇʀʀᴀʟs ⌋")],
 		[KeyboardButton("⌈ 🎲 ᴅᴀɪʟʏ ʙᴏɴᴜs ⌋"), KeyboardButton("⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋")],
-		[KeyboardButton("⌈ 📊 sᴛᴀᴛs ⌋"), KeyboardButton("⌈ 📸 ᴘʀᴏᴏғ ⌋")],
+		[KeyboardButton("⌈ 📊 sᴛᴀᴛs ⌋"), KeyboardButton("⌈ 📸 ᴘʀᴏᴏғs ⌋")],
 		[KeyboardButton("⌈ 🎁 ʀᴇᴅᴇᴇᴍ ⌋"), KeyboardButton("⌈ 📦 ᴏʀᴅᴇʀs ⌋"), KeyboardButton("⌈ ℹ️ ʜᴇʟᴘ ⌋")],
 	]
 	if is_emperor:
@@ -32,10 +32,10 @@ def get_dashboard_keyboard() -> InlineKeyboardMarkup:
 def get_emperor_dashboard_keyboard() -> InlineKeyboardMarkup:
 	return InlineKeyboardMarkup(
 		[
-			[InlineKeyboardButton("🛡️ Force Sub Manager", callback_data="emperor:force_sub_main")],
-			[InlineKeyboardButton("📢 Broadcast", callback_data="emperor:broadcast")],
+			[InlineKeyboardButton("⌈ 🛡️ ғᴏʀᴄᴇ sᴜʙ ᴍᴀɴᴀɢᴇʀ ⌋", callback_data="emperor:force_sub_main")],
+			[InlineKeyboardButton("⌈ 📢 ʙʀᴏᴀᴅᴄᴀsᴛ ⌋", callback_data="emperor:broadcast")],
 			[InlineKeyboardButton("⌈ 🎁 ɢɪғᴛs ⌋", callback_data="emperor:gifts")],
-			[InlineKeyboardButton("❌ Close", callback_data="close")],
+			[InlineKeyboardButton("⌈ ❌ ᴄʟᴏsᴇ ⌋", callback_data="close")],
 		]
 	)
 
