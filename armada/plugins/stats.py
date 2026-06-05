@@ -140,18 +140,15 @@ async def stats_bot_callback(client, callback_query):
     text = (
         "⌈ 🤖 ʙᴏᴛ ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "<b>📊 Community Stats</b>\n\n"
-        f"👥 Users          {data.get('total_users_count', 0):,}\n"
-        f"👥 Referrals      {data.get('total_referrals', 0):,}\n"
-        f"🎲 Bonus Claims   {data.get('bonus_claims', 0):,}\n"
-        f"📦 Orders         {total_orders:,}\n\n"
+        f"<b>👥 Users:</b> {data.get('total_users_count', 0):,}\n"
+        f"<b>👥 Referrals:</b> {data.get('total_referrals', 0):,}\n"
+        f"<b>🎲 Bonus Claims:</b> {data.get('bonus_claims', 0):,}\n"
+        f"<b>📦 Orders:</b> {total_orders:,}\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "<b>📊 Platform Stats</b>\n\n"
-        f"❤️ Likes Distributed   {data.get('hearts_distributed', 0):,}\n"
-        f"👀 Views Distributed   {data.get('eyes_distributed', 0):,}\n\n"
+        f"<b>❤️ Likes:</b> {data.get('hearts_distributed', 0):,}\n"
+        f"<b>👀 Views:</b> {data.get('eyes_distributed', 0):,}\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "<b>📈 Activity</b>\n\n"
-        f"📈 Conversion Rate     {conversion_rate}%\n"
+        f"<b>📈 Conversion:</b> {conversion_rate}%"
     )
 
     try:
@@ -259,66 +256,55 @@ async def stats_panel_callback(client, callback_query):
         currency = "₹"
 
         text_lines.append(
-            "<b>⚡ Panel Status</b>\n\n"
-            f"💰 Balance        {currency}{balance_val}\n\n"
+            f"<b>💰 Balance:</b> {currency}{balance_val}\n\n"
             "━━━━━━━━━━━━━━\n\n"
         )
 
         # Likes Service Section
         if likes_service_id:
-            text_lines.append("<b>❤️ Likes Service</b>\n\n")
             if hearts_service:
                 text_lines.append(
-                    f"🆔 ID             {likes_service_id}\n"
-                    f"💵 Rate           {hearts_service.get('rate')}\n"
-                    f"📉 Min            {hearts_service.get('min')}\n"
-                    f"📈 Max            {hearts_service.get('max')}\n\n"
+                    f"<b>❤️ Likes Service</b>\n"
+                    f"<b>🆔 ID:</b> {likes_service_id}  <b>💵 Rate:</b> {hearts_service.get('rate')}  <b>Min:</b> {hearts_service.get('min')}  <b>Max:</b> {hearts_service.get('max')}\n\n"
                 )
             else:
                 text_lines.append(
-                    f"🆔 ID             {likes_service_id}\n"
-                    "⚠️ Status          Not Found\n\n"
+                    f"<b>❤️ Likes Service</b>\n"
+                    f"<b>🆔 ID:</b> {likes_service_id}  ⚠️ Not Found\n\n"
                 )
-            text_lines.append("━━━━━━━━━━━━━━\n\n")
 
         # Views Service Section
         if views_service_id:
-            text_lines.append("<b>👀 Views Service</b>\n\n")
             if eyes_service:
                 text_lines.append(
-                    f"🆔 ID             {views_service_id}\n"
-                    f"💵 Rate           {eyes_service.get('rate')}\n"
-                    f"📉 Min            {eyes_service.get('min')}\n"
-                    f"📈 Max            {eyes_service.get('max')}\n\n"
+                    f"<b>👀 Views Service</b>\n"
+                    f"<b>🆔 ID:</b> {views_service_id}  <b>💵 Rate:</b> {eyes_service.get('rate')}  <b>Min:</b> {eyes_service.get('min')}  <b>Max:</b> {eyes_service.get('max')}\n\n"
                 )
             else:
                 text_lines.append(
-                    f"🆔 ID             {views_service_id}\n"
-                    "⚠️ Status          Not Found\n\n"
+                    f"<b>👀 Views Service</b>\n"
+                    f"<b>🆔 ID:</b> {views_service_id}  ⚠️ Not Found\n\n"
                 )
+
+        if likes_service_id or views_service_id:
             text_lines.append("━━━━━━━━━━━━━━\n\n")
     else:
         text_lines.append(
-            "<b>⚠️ Panel API</b>\n\n"
-            "API Status        Unavailable\n\n"
+            "<b>⚠️ Panel API:</b> Unavailable\n\n"
             "━━━━━━━━━━━━━━\n\n"
         )
 
     # Local Orders Section
     text_lines.append(
-        "<b>📦 Orders</b>\n\n"
-        f"⏳ Pending        {pending}\n"
-        f"⚙️ Processing     {processing}\n"
-        f"✅ Completed      {completed}\n"
-        f"❌ Failed         {failed}\n\n"
+        f"<b>⏳ Pending:</b> {pending}  <b>⚙️ Processing:</b> {processing}\n"
+        f"<b>✅ Completed:</b> {completed}  <b>❌ Failed:</b> {failed}\n\n"
         "━━━━━━━━━━━━━━\n\n"
     )
 
-    # Liability Section
+    # Total User Balances Section
     text_lines.append(
-        "<b>📈 Total User Balances</b>\n\n"
-        f"❤️ Likes          {total_hearts_balance:,}\n"
-        f"👀 Views          {total_eyes_balance:,}"
+        f"<b>❤️ Likes (User Balances):</b> {total_hearts_balance:,}\n"
+        f"<b>👀 Views (User Balances):</b> {total_eyes_balance:,}"
     )
 
     text = "".join(text_lines)

@@ -43,14 +43,12 @@ async def nav_balance(client, message):
 	text = (
 		"⌈ 💰 ʙᴀʟᴀɴᴄᴇ ⌋\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"<b>💰 Current Balance</b>\n\n"
-		f"❤️ Likes      {hearts:,}\n"
-		f"👀 Views      {eyes:,}\n\n"
-		f"🏅 Tier       {tier}\n\n"
+		f"<b>❤️ Likes:</b> {hearts:,}\n"
+		f"<b>👀 Views:</b> {eyes:,}\n"
+		f"<b>🏅 Tier:</b> {tier}\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"<b>🎯 Withdrawal Progress</b>\n\n"
-		f"❤️ Likes      {hearts:,} / {req_hearts:,}\n"
-		f"👀 Views      {eyes:,} / {req_eyes:,}"
+		f"<b>❤️ Progress:</b> {hearts:,} / {req_hearts:,}\n"
+		f"<b>👀 Progress:</b> {eyes:,} / {req_eyes:,}"
 	)
 	await message.reply(text, parse_mode=ParseMode.HTML)
 
@@ -86,16 +84,13 @@ async def nav_referrals(client, message):
 	text = (
 		"⌈ 👥 ʀᴇғᴇʀʀᴀʟs ⌋\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"<b>👥 Referral Activity</b>\n\n"
-		f"👥 Referrals      {referrals:,}\n"
-		f"❤️ Likes Earned   {hearts_earned:,}\n"
-		f"👀 Views Earned   {eyes_earned:,}\n\n"
+		f"<b>👥 Referrals:</b> {referrals:,}\n"
+		f"<b>❤️ Likes Earned:</b> {hearts_earned:,}\n"
+		f"<b>👀 Views Earned:</b> {eyes_earned:,}\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"<b>🎁 Current Reward</b>\n\n"
-		f"❤️ +{hearts_reward:,} Likes\n"
-		f"👀 +{eyes_reward:,} Views\n\n"
+		f"<b>🎁 Per Referral:</b> +{hearts_reward:,} Likes, +{eyes_reward:,} Views\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"<b>🔗 Referral Link</b>\n\n"
+		"<b>🔗 Referral Link</b>\n"
 		f"<code>{referral_link}</code>"
 	)
 	await message.reply(text, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
@@ -188,9 +183,8 @@ async def nav_withdraw(client, message):
 		text = (
 			"⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋\n\n"
 			"━━━━━━━━━━━━━━\n\n"
-			"💸 Withdrawal Status\n\n"
-			f"❤️ Likes      {hearts:,} / {req_hearts:,}\n"
-			f"👀 Views      {eyes:,} / {req_eyes:,}\n\n"
+			f"<b>❤️ Likes:</b> {hearts:,} / {req_hearts:,}\n"
+			f"<b>👀 Views:</b> {eyes:,} / {req_eyes:,}\n\n"
 			"━━━━━━━━━━━━━━\n\n"
 			"You are not eligible for withdrawal yet."
 		)
@@ -202,7 +196,6 @@ async def nav_withdraw(client, message):
 	text = (
 		"⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"💸 Available Withdrawals\n\n"
 		f"{avail_str}\n\n"
 		"━━━━━━━━━━━━━━\n\n"
 		"Select a withdrawal option."
@@ -234,11 +227,10 @@ async def nav_proof(client, message):
 	text = (
 		"⌈ 📸 ᴘʀᴏᴏғs ⌋\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"🛡 Verification Feed\n\n"
-		"Recent completed withdrawals and delivery confirmations are published here.\n\n"
+		"<b>🛡 Verification Feed</b>\n"
+		"Recent completed withdrawals are published here.\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"Channel\n\n"
-		f"{_proofs_url() or '@proof_channel'}"
+		f"<b>Channel:</b> {_proofs_url() or '@proof_channel'}"
 	)
 	await message.reply(text, parse_mode=ParseMode.HTML)
 
