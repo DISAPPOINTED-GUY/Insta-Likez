@@ -48,7 +48,7 @@ async def stats_command(client, message):
         return
 
     user_id = int(user.id)
-    await pulse_ui(client, getattr(getattr(message, "chat", None), "id", None), 0.5)
+    await pulse_ui(client, getattr(getattr(message, "chat", None), "id", None), 0.2)
 
     import os
     photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "stats.png")

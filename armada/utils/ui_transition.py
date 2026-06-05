@@ -1,7 +1,7 @@
 import asyncio
 from pyrogram.enums import ChatAction
 
-async def pulse_ui(client, chat_id, delay: float = 0.45) -> None:
+async def pulse_ui(client, chat_id, delay: float = 0.2) -> None:
 	try:
 		if client is None or chat_id is None:
 			return

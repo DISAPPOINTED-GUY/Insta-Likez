@@ -1,18 +1,27 @@
 import os
 import logging
+import asyncio
 from pyrogram.errors import FloodWait
-from pyrogram.enums import ParseMode
+from pyrogram.enums import ParseMode, ChatAction
 
 logger = logging.getLogger(__name__)
 
 
+async def _send_action_safe(client, chat_id: int | str, action: ChatAction):
+	try:
+		if client and chat_id:
+			await client.send_chat_action(chat_id, action)
+	except Exception:
+		pass
+
+
 async def safe_send_message(client, chat_id: int | str, text: str, **kwargs):
 	"""Sends a message safely with error handling and retry logic for FloodWait."""
+	await _send_action_safe(client, chat_id, ChatAction.TYPING)
+	await asyncio.sleep(0.25)
 	try:
 		return await client.send_message(chat_id, text, **kwargs)
 	except FloodWait as e:
-		import asyncio
-
 		wait_time = int(getattr(e, "value", 1) or 1)
 		logger.warning(f"FloodWait encountered: sleeping for {wait_time}s")
 		await asyncio.sleep(wait_time)
@@ -65,39 +74,78 @@ async def safe_send_photo(client, chat_id: int | str, photo, caption: str = "", 
 		logger.warning(f"Photo input is invalid or missing: {photo}. Falling back to safe_send_message.")
 		return await safe_send_message(client, chat_id, text=caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
 
+	await _send_action_safe(client, chat_id, ChatAction.UPLOAD_PHOTO)
+	await asyncio.sleep(0.25)
+
+	if isinstance(photo, str) and os.path.exists(photo):
+		try:
+			with open(photo, "rb") as f:
+				return await client.send_photo(chat_id, f, caption=caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
+		except FloodWait as e:
+			wait_time = int(getattr(e, "value", 1) or 1)
+			logger.warning(f"FloodWait encountered during safe_send_photo: sleeping for {wait_time}s")
+			await asyncio.sleep(wait_time)
+			with open(photo, "rb") as f:
+				return await client.send_photo(chat_id, f, caption=caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
+		except Exception as e:
+			logger.warning(f"Failed to send photo with opened file: {e}. Trying raw photo and fallback.", exc_info=True)
+
 	try:
 		return await client.send_photo(chat_id, photo, caption=caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
 	except FloodWait as e:
-		import asyncio
 		wait_time = int(getattr(e, "value", 1) or 1)
 		logger.warning(f"FloodWait encountered during safe_send_photo: sleeping for {wait_time}s")
 		await asyncio.sleep(wait_time)
 		return await client.send_photo(chat_id, photo, caption=caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
 	except Exception as e:
-		logger.warning(f"Failed to send photo: {e}. Trying text fallback.")
+		logger.warning(f"Failed to send photo raw: {e}. Trying text fallback.", exc_info=True)
 		return await safe_send_message(client, chat_id, text=caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
 
 
 async def safe_reply_photo(message, photo, caption: str = "", reply_markup=None, parse_mode=ParseMode.HTML, **kwargs):
 	"""Sends a photo reply safely, verifying the photo input. Fallback to normal reply if invalid/missing."""
+	client = getattr(message, "_client", None)
+
 	if not is_valid_photo(photo):
 		logger.warning(f"Photo input is invalid: {photo}. Falling back to safe text reply.")
+		if client:
+			await _send_action_safe(client, message.chat.id, ChatAction.TYPING)
+			await asyncio.sleep(0.25)
 		try:
 			return await message.reply(caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
 		except Exception as e:
 			logger.error(f"Failed to send text fallback reply: {e}", exc_info=True)
 			return None
 
+	if client:
+		await _send_action_safe(client, message.chat.id, ChatAction.UPLOAD_PHOTO)
+		await asyncio.sleep(0.25)
+
+	if isinstance(photo, str) and os.path.exists(photo):
+		try:
+			with open(photo, "rb") as f:
+				return await message.reply_photo(f, caption=caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
+		except FloodWait as e:
+			wait_time = int(getattr(e, "value", 1) or 1)
+			logger.warning(f"FloodWait encountered during reply_photo: sleeping for {wait_time}s")
+			await asyncio.sleep(wait_time)
+			with open(photo, "rb") as f:
+				return await message.reply_photo(f, caption=caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
+		except Exception as e:
+			logger.warning(f"Failed to reply photo with opened file: {e}. Trying raw photo and fallback.", exc_info=True)
+
 	try:
 		return await message.reply_photo(photo, caption=caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
 	except FloodWait as e:
-		import asyncio
 		wait_time = int(getattr(e, "value", 1) or 1)
 		logger.warning(f"FloodWait encountered during reply_photo: sleeping for {wait_time}s")
 		await asyncio.sleep(wait_time)
 		return await message.reply_photo(photo, caption=caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
 	except Exception as e:
-		logger.warning(f"Failed to reply photo: {e}. Trying text fallback.")
+		logger.warning(f"Failed to reply photo raw: {e}. Trying text fallback.", exc_info=True)
+		if client:
+			await _send_action_safe(client, message.chat.id, ChatAction.TYPING)
+			await asyncio.sleep(0.25)
 		try:
 			return await message.reply(caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
 		except Exception as e2:
@@ -108,9 +156,13 @@ async def safe_reply_photo(message, photo, caption: str = "", reply_markup=None,
 async def safe_edit_message_media(message, photo, caption: str = "", reply_markup=None, parse_mode=ParseMode.HTML, **kwargs):
 	"""Edits message media safely. If the photo does not exist or fails, falls back to edit_caption or edit_text."""
 	from pyrogram.types import InputMediaPhoto
-	
+	client = getattr(message, "_client", None)
+
 	if not is_valid_photo(photo):
 		logger.warning(f"Photo input is invalid for edit_media: {photo}. Falling back to edit_caption.")
+		if client:
+			await _send_action_safe(client, message.chat.id, ChatAction.TYPING)
+			await asyncio.sleep(0.25)
 		try:
 			return await message.edit_caption(caption=caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
 		except Exception:
@@ -120,6 +172,31 @@ async def safe_edit_message_media(message, photo, caption: str = "", reply_marku
 				logger.error(f"Failed both edit_caption and edit_text fallbacks: {e}", exc_info=True)
 				return None
 
+	if client:
+		await _send_action_safe(client, message.chat.id, ChatAction.UPLOAD_PHOTO)
+		await asyncio.sleep(0.25)
+
+	if isinstance(photo, str) and os.path.exists(photo):
+		try:
+			with open(photo, "rb") as f:
+				return await message.edit_media(
+					media=InputMediaPhoto(f, caption=caption, parse_mode=parse_mode),
+					reply_markup=reply_markup,
+					**kwargs
+				)
+		except FloodWait as e:
+			wait_time = int(getattr(e, "value", 1) or 1)
+			logger.warning(f"FloodWait encountered during edit_media: sleeping for {wait_time}s")
+			await asyncio.sleep(wait_time)
+			with open(photo, "rb") as f:
+				return await message.edit_media(
+					media=InputMediaPhoto(f, caption=caption, parse_mode=parse_mode),
+					reply_markup=reply_markup,
+					**kwargs
+				)
+		except Exception as e:
+			logger.warning(f"Failed to edit_media with opened file: {e}. Trying raw input.", exc_info=True)
+
 	try:
 		return await message.edit_media(
 			media=InputMediaPhoto(photo, caption=caption, parse_mode=parse_mode),
@@ -127,7 +204,6 @@ async def safe_edit_message_media(message, photo, caption: str = "", reply_marku
 			**kwargs
 		)
 	except FloodWait as e:
-		import asyncio
 		wait_time = int(getattr(e, "value", 1) or 1)
 		logger.warning(f"FloodWait encountered during edit_media: sleeping for {wait_time}s")
 		await asyncio.sleep(wait_time)
@@ -137,7 +213,10 @@ async def safe_edit_message_media(message, photo, caption: str = "", reply_marku
 			**kwargs
 		)
 	except Exception as e:
-		logger.warning(f"Failed to edit_media: {e}. Trying edit_caption instead.")
+		logger.warning(f"Failed to edit_media: {e}. Trying edit_caption instead.", exc_info=True)
+		if client:
+			await _send_action_safe(client, message.chat.id, ChatAction.TYPING)
+			await asyncio.sleep(0.25)
 		try:
 			return await message.edit_caption(caption=caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
 		except Exception as e2:
@@ -147,20 +226,24 @@ async def safe_edit_message_media(message, photo, caption: str = "", reply_marku
 
 async def safe_edit_caption(message, caption: str, reply_markup=None, parse_mode=ParseMode.HTML, **kwargs):
 	"""Edits message caption safely. Falls back to edit_text if editing caption is not supported."""
+	client = getattr(message, "_client", None)
+	if client:
+		await _send_action_safe(client, message.chat.id, ChatAction.TYPING)
+		await asyncio.sleep(0.25)
 	try:
 		return await message.edit_caption(caption=caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
 	except FloodWait as e:
-		import asyncio
 		wait_time = int(getattr(e, "value", 1) or 1)
 		logger.warning(f"FloodWait encountered during edit_caption: sleeping for {wait_time}s")
 		await asyncio.sleep(wait_time)
 		return await message.edit_caption(caption=caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
 	except Exception as e:
-		logger.warning(f"Failed to edit_caption: {e}. Trying edit_text instead.")
+		logger.warning(f"Failed to edit_caption: {e}. Trying edit_text instead.", exc_info=True)
 		try:
 			return await message.edit_text(text=caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
 		except Exception as e2:
 			logger.error(f"edit_text fallback also failed: {e2}", exc_info=True)
 			return None
+
 
 

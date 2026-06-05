@@ -26,7 +26,7 @@ async def help_command(client, message):
 	)
 	if not await enforce_access(client, message):
 		return
-	await pulse_ui(client, getattr(getattr(message, "chat", None), "id", None), 0.45)
+	await pulse_ui(client, getattr(getattr(message, "chat", None), "id", None), 0.2)
 	
 	from pyrogram.enums import ParseMode
 	from armada.utils.proofs import get_proof_channel_link
