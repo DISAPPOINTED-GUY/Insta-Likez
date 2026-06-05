@@ -143,11 +143,13 @@ async def stats_bot_callback(client, callback_query):
 
     text = (
         "⌈ 🤖 ʙᴏᴛ ⌋\n\n"
-        "<b>👥 Community</b>\n"
-        f"Users: <b>{data.get('total_users_count', 0):,}</b>  Referrals: <b>{data.get('total_referrals', 0):,}</b>\n"
-        f"🎲 Bonus Claims: <b>{data.get('bonus_claims', 0):,}</b>  📦 Orders: <b>{total_orders:,}</b>\n\n"
+        "<b>👥 Community</b>\n\n"
+        f"👥 Users: <b>{data.get('total_users_count', 0):,}</b>\n"
+        f"👥 Referrals: <b>{data.get('total_referrals', 0):,}</b>\n"
+        f"🎲 Bonus Claims: <b>{data.get('bonus_claims', 0):,}</b>\n"
+        f"📦 Orders: <b>{total_orders:,}</b>\n\n"
         "━━━━━━━━━━━━━━\n\n"
-        "<b>📊 Distribution</b>\n"
+        "<b>📊 Distribution</b>\n\n"
         f"❤️ Likes: <b>{data.get('hearts_distributed', 0):,}</b>\n"
         f"👀 Views: <b>{data.get('eyes_distributed', 0):,}</b>\n\n"
         "━━━━━━━━━━━━━━\n\n"
@@ -296,9 +298,11 @@ async def stats_panel_callback(client, callback_query):
 
     # Local Orders Section
     text_lines.append(
-        "<b>📦 Orders</b>\n"
-        f"✅ Completed: <b>{completed}\n</b>  🔵 Processing: <b>{processing}\n</b>\n"
-        f"🟡 Pending: <b>{pending}\n</b>  🔴 Failed: <b>{failed}</b>\n\n"
+        "<b>📦 Orders</b>\n\n"
+        f"🟢 Completed: <b>{completed:,}</b>\n"
+        f"🔵 Processing: <b>{processing:,}</b>\n"
+        f"🟡 Pending: <b>{pending:,}</b>\n"
+        f"🔴 Failed: <b>{failed:,}</b>\n\n"
         "━━━━━━━━━━━━━━\n\n"
     )
 

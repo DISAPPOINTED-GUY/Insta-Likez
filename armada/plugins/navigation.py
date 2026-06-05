@@ -301,7 +301,7 @@ async def nav_stats(client, message):
 			caption=(
 				"⌈ 📊 ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋\n\n"
 				"━━━━━━━━━━━━━━\n\n"
-				"Select a category."
+				"<b>Select a category.</b>"
 			),
 			reply_markup=InlineKeyboardMarkup(
 				[

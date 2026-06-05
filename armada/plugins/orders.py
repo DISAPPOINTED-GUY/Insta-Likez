@@ -126,8 +126,11 @@ async def _render_orders_page(user_id: int, page: int = 1) -> tuple[str, InlineK
     text = (
         "⌈ 📦 ᴏʀᴅᴇʀs ⌋\n\n"
         "<b>📊 Orders Status</b>\n"
-        f"📦 Total: <b>\n{total_orders:,}</b>\n"
-        f"✅ <b>{completed:,}</b>\n  🔵 <b>{processing:,}</b>  🟡 <b>{pending:,}</b>  🔴 <b>{failed:,}</b>\n\n"
+        f"📦 Total: <b>{total_orders:,}</b>\n\n"
+        f"🟢 Completed: <b>{completed:,}</b>\n"
+        f"🔵 Processing: <b>{processing:,}</b>\n"
+        f"🟡 Pending: <b>{pending:,}</b>\n"
+        f"🔴 Failed: <b>{failed:,}</b>\n\n"
         "━━━━━━━━━━━━━━\n\n"
         f"<i>Page {page} / {total_pages}</i>"
     )
