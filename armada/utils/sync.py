@@ -3,7 +3,8 @@ import logging
 import time
 from datetime import datetime, timezone
 
-from armada.__init__ import orders_collection, logger
+from pyrogram.enums import ParseMode
+from armada.__init__ import orders_collection, logger, EMPERORS
 from armada.utils.panel_client import PanelClient
 
 # Status mapping to standardize values to the exact required set:
@@ -21,6 +22,7 @@ STATUS_MAP = {
 }
 
 _sync_task = None
+_last_balance_alert_time = 0
 
 async def start_background_sync(bot):
     """
@@ -39,12 +41,55 @@ async def run_periodic_sync(bot):
     logger.info("Background order status sync worker loop running...")
     while True:
         try:
-            await check_active_orders()
+            await check_panel_balance(bot)
+        except Exception:
+            logger.exception("Error occurred during background panel balance check")
+        try:
+            await check_active_orders(bot)
         except Exception:
             logger.exception("Error occurred during background order status sync")
         await asyncio.sleep(60)
 
-async def check_active_orders():
+async def check_panel_balance(bot):
+    global _last_balance_alert_time
+    now_time = time.time()
+    if now_time - _last_balance_alert_time < 3600:
+        return
+
+    client = PanelClient()
+    try:
+        balance_res = await client.balance()
+    except Exception:
+        logger.exception("Failed to fetch balance for periodic low-balance warning")
+        return
+
+    if isinstance(balance_res, dict) and "error" not in balance_res and "http_error" not in balance_res:
+        currency = balance_res.get("currency", "$")
+        balance_val = balance_res.get("balance", "0.00")
+        try:
+            val_float = float(balance_val)
+            if currency == "USD" or currency == "$":
+                balance_inr = val_float * 83.0
+            else:
+                balance_inr = val_float
+        except (ValueError, TypeError):
+            balance_inr = 0.0
+
+        if balance_inr < 5.0:
+            text = (
+                "⚠️ <b>Low Panel Balance Alert</b>\n\n"
+                "━━━━━━━━━━━━━━\n\n"
+                f"💰 Panel Balance : <b>₹{balance_inr:.2f}</b>\n\n"
+                "⚠️ <i>Please refill the SMM panel balance immediately!</i>"
+            )
+            for emp_id in EMPERORS:
+                try:
+                    await bot.send_message(emp_id, text, parse_mode=ParseMode.HTML)
+                except Exception:
+                    logger.exception("Failed to send low balance alert to emperor: %s", emp_id)
+            _last_balance_alert_time = now_time
+
+async def check_active_orders(bot):
     # Poll orders that are Pending, Processing, or VerificationRequired
     active_orders = await orders_collection.find({
         "status": {"$in": ["Pending", "Processing", "VerificationRequired"]}
@@ -76,7 +121,7 @@ async def check_active_orders():
         # Success via multiStatus
         for oid, details in res.items():
             if isinstance(details, dict) and "status" in details:
-                await update_order_status(oid, details, now)
+                await update_order_status(bot, oid, details, now)
     else:
         # Fallback to individual status checks
         for order in valid_orders:
@@ -84,11 +129,11 @@ async def check_active_orders():
             try:
                 details = await client.status(oid)
                 if isinstance(details, dict) and "status" in details and "error" not in details:
-                    await update_order_status(oid, details, now)
+                    await update_order_status(bot, oid, details, now)
             except Exception:
                 logger.warning("Failed to check status for individual order: %s", oid)
 
-async def update_order_status(order_id: str, details: dict, now: datetime):
+async def update_order_status(bot, order_id: str, details: dict, now: datetime):
     raw_status = details.get("status", "").strip().title()
     new_status = STATUS_MAP.get(raw_status, raw_status)
     
@@ -115,3 +160,93 @@ async def update_order_status(order_id: str, details: dict, now: datetime):
                 }
             }
         )
+
+        if new_status == "Completed":
+            user_id = order.get("user_id")
+            if user_id:
+                try:
+                    user_id = int(user_id)
+                    try:
+                        user = await bot.get_users(user_id)
+                    except Exception:
+                        class MockUser:
+                            def __init__(self, uid):
+                                self.id = uid
+                                self.username = None
+                                self.first_name = "User"
+                                self.last_name = None
+                        user = MockUser(user_id)
+
+                    from html import escape
+                    from armada.utils.formatters import _format_ist_datetime
+                    from armada.plugins.withdraw import send_proof_log
+                    
+                    created_at = order.get("created_at") or now
+                    time_str = _format_ist_datetime(created_at)
+
+                    # 1. Send details to user private chat
+                    def _get_status_display(s: str) -> str:
+                        s = str(s or "").strip()
+                        if s == "Pending":
+                            return "🟡 Pending"
+                        elif s in ("VerificationRequired", "Verification Required"):
+                            return "🟡 Verification Required"
+                        elif s == "Processing":
+                            return "🔵 Processing"
+                        elif s == "Completed":
+                            return "🟢 Completed"
+                        elif s == "Failed":
+                            return "🔴 Failed"
+                        else:
+                            return f"⚪ {s}" if s else "⚪ Unknown"
+
+                    status_display = _get_status_display("Completed")
+                    full_name = f"{user.first_name} {user.last_name}".strip() if getattr(user, "last_name", None) else user.first_name
+                    username_line = f"@{user.username}" if getattr(user, "username", None) else f"<a href='tg://user?id={user.id}'>{escape(full_name)}</a>"
+                    
+                    withdraw_type = order.get("type")
+                    type_label = "Likes" if withdraw_type == "likes" else "Views"
+                    type_icon = "❤️" if withdraw_type == "likes" else "👀"
+                    type_line = f"{type_icon} {type_label} : <b>{order.get('quantity', 0):,}</b>"
+                    
+                    user_text = (
+                        "⌈ 🎉 ᴏʀᴅᴇʀ ᴄᴏᴍᴘʟᴇᴛᴇᴅ ⌋\n\n"
+                        "━━━━━━━━━━━━━━\n\n"
+                        "👤 <b>User</b>\n\n"
+                        f"{username_line}\n\n"
+                        "━━━━━━━━━━━━━━\n\n"
+                        "📦 <b>Order Details</b>\n\n"
+                        f"{type_line}\n\n"
+                        f"🆔 Order ID : <code>{order_id}</code>\n\n"
+                        f"📊 Status : <b>{status_display}</b>\n\n"
+                        "━━━━━━━━━━━━━━\n\n"
+                        "🔗 <b>Target Link</b>\n\n"
+                        f"<code>{order.get('link')}</code>\n\n"
+                        "━━━━━━━━━━━━━━\n\n"
+                        "🕒 <b>Created</b>\n\n"
+                        f"{time_str}"
+                    )
+                    try:
+                        await bot.send_message(user_id, user_text, parse_mode=ParseMode.HTML)
+                        logger.info("Notified user %s of completed order %s", user_id, order_id)
+                    except Exception:
+                        logger.exception("Failed to send completion message to user %s", user_id)
+                    
+                    # 2. Post to Proofs channel
+                    try:
+                        await send_proof_log(
+                            bot,
+                            user,
+                            withdraw_type,
+                            order.get("quantity", 0),
+                            order.get("link"),
+                            order_id,
+                            "Completed",
+                            time_str
+                        )
+                        logger.info("Posted completion proof to channel for order %s", order_id)
+                    except Exception:
+                        logger.exception("Failed to post completion proof to channel for order %s", order_id)
+
+                except Exception:
+                    logger.exception("Failed to build/send completion notifications for order %s", order_id)
