@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from html import escape
 from typing import Final
 
-from armada.__init__ import async_db
+from armada.__init__ import async_db, logger
 from armada.database.users import (
 	add_user,
 	get_user,
@@ -127,12 +127,121 @@ async def create_referral_record(referrer_id: int, referred_user_id: int, reward
 		return False
 
 
+REFERRAL_MILESTONES = {
+	5: {"hearts": 25, "eyes": 500},
+	10: {"hearts": 75, "eyes": 1500},
+	25: {"hearts": 250, "eyes": 5000},
+	50: {"hearts": 750, "eyes": 15000}
+}
+
+def get_milestone_hook(total_referrals: int) -> str:
+	if total_referrals < 5:
+		remaining = 5 - total_referrals
+	elif total_referrals < 10:
+		remaining = 10 - total_referrals
+	elif total_referrals < 25:
+		remaining = 25 - total_referrals
+	elif total_referrals < 50:
+		remaining = 50 - total_referrals
+	else:
+		return "🚀 You have unlocked all milestone rewards! Keep sharing to earn more."
+		
+	if remaining == 1:
+		return "🚀 Only 1 more referral until your next milestone reward."
+	elif remaining == 2:
+		return "🚀 Only 2 more referrals until your next milestone reward."
+	else:
+		return "🚀 Keep inviting friends to unlock milestone rewards."
+
+def get_next_milestone_details(total_referrals: int) -> tuple[int, int, int]:
+	if total_referrals < 5:
+		return 5, 25, 500
+	elif total_referrals < 10:
+		return 10, 75, 1500
+	elif total_referrals < 25:
+		return 25, 250, 5000
+	elif total_referrals < 50:
+		return 50, 750, 15000
+	else:
+		return 0, 0, 0
+
+async def check_and_award_referral_milestones(client, referrer_id: int, total_referrals: int) -> list[int]:
+	user_doc = await get_user(referrer_id)
+	if not user_doc:
+		return []
+	
+	claimed = list(user_doc.get("claimed_referral_milestones", []))
+	newly_claimed = []
+	
+	claimed_ints = []
+	for c in claimed:
+		try:
+			claimed_ints.append(int(c))
+		except (ValueError, TypeError):
+			pass
+
+	for milestone, rewards in REFERRAL_MILESTONES.items():
+		if total_referrals >= milestone and milestone not in claimed_ints:
+			hearts_reward = rewards["hearts"]
+			eyes_reward = rewards["eyes"]
+			
+			from armada.database.users import users_collection
+			await users_collection.update_one(
+				{"$or": [{"user_id": referrer_id}, {"_id": referrer_id}]},
+				{
+					"$inc": {
+						"hearts": hearts_reward,
+						"eyes": eyes_reward,
+						"balance": hearts_reward,
+						"likes": hearts_reward
+					},
+					"$push": {
+						"claimed_referral_milestones": str(milestone)
+					}
+				}
+			)
+			
+			from armada.database.system import increment_distributed_stats
+			await increment_distributed_stats(hearts_reward, eyes_reward)
+			
+			newly_claimed.append(milestone)
+			
+			if client is not None:
+				try:
+					text = (
+						"<b>⌈ 🎯 ᴍɪʟᴇsᴛᴏɴᴇ ᴜɴʟᴏᴄᴋᴇᴅ ⌋</b>\n\n"
+						"<b>━━━━━━━━━━━━━━</b>\n\n"
+						"🏆 <b>Referral Milestone Reached</b>\n\n"
+						"You have successfully reached:\n\n"
+						f"👥 Referrals : <b>{milestone}</b>\n\n"
+						"<b>━━━━━━━━━━━━━━</b>\n\n"
+						"🎁 <b>Bonus Rewards Added</b>\n\n"
+						f"❤️ Likes : <b>+{hearts_reward:,}</b>\n"
+						f"👀 Views : <b>+{eyes_reward:,}</b>\n\n"
+						"<b>━━━━━━━━━━━━━━</b>\n\n"
+						"🚀 Keep inviting friends to unlock even bigger rewards."
+					)
+					import os
+					photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "succesfull_referral.png")
+					await safe_send_photo(
+						client,
+						referrer_id,
+						photo_path,
+						caption=text,
+						parse_mode=ParseMode.HTML
+					)
+				except Exception:
+					logger.exception("Failed to send milestone unlocked notification to %s", referrer_id)
+	
+	return newly_claimed
+
 async def build_referral_message(
 	referred_user_id: int,
 	hearts_reward: int,
 	eyes_reward: int,
 	referrer_hearts: int,
 	referrer_eyes: int,
+	total_referrals: int,
 ) -> str:
 	user_doc = await get_user(int(referred_user_id))
 	display_name = ""
@@ -149,20 +258,33 @@ async def build_referral_message(
 	if not display_name:
 		display_name = f"User {referred_user_id}"
 
-	if referred_user_id and int(referred_user_id) > 0:
-		identity_block = f'👤 New Referral\n\n<a href="tg://user?id={int(referred_user_id)}">{escape(display_name)}</a>'
+	next_target, _, _ = get_next_milestone_details(total_referrals)
+	if next_target > 0:
+		progress_line = f"👥 Referrals : <b>{total_referrals} / {next_target}</b>"
 	else:
-		identity_block = f'👤 New Referral\n\n{escape(display_name)}'
+		progress_line = f"👥 Referrals : <b>{total_referrals}</b>"
+
+	hook_text = get_milestone_hook(total_referrals)
+	user_mention = f"<a href='tg://user?id={referred_user_id}'>{escape(display_name)}</a>"
 
 	return (
-		"⌈ 👥 ʀᴇғᴇʀʀᴀʟs ⌋\n\n"
-		"━━━━━━━━━━━━━━\n\n"
-		"<b>🎉 Referral Successful</b>\n\n"
-		f"{identity_block}\n\n"
-		"━━━━━━━━━━━━━━\n\n"
-		"<b>🎁 Rewards Added</b>\n\n"
+		"<b>⌈ 👥 ʀᴇғᴇʀʀᴀʟ sᴜᴄᴄᴇss ⌋</b>\n\n"
+		"<b>━━━━━━━━━━━━━━</b>\n\n"
+		"🎉 <b>New Referral Joined</b>\n\n"
+		f"👤 User : {user_mention}\n\n"
+		"<b>━━━━━━━━━━━━━━</b>\n\n"
+		"🎁 <b>Rewards Added</b>\n\n"
 		f"❤️ Likes : <b>+{hearts_reward:,}</b>\n"
-		f"👀 Views : <b>+{eyes_reward:,}</b>"
+		f"👀 Views : <b>+{eyes_reward:,}</b>\n\n"
+		"<b>━━━━━━━━━━━━━━</b>\n\n"
+		"🎯 <b>Milestone Progress</b>\n\n"
+		f"{progress_line}\n\n"
+		"<b>━━━━━━━━━━━━━━</b>\n\n"
+		"💰 <b>Your Balance</b>\n\n"
+		f"❤️ Likes : <b>{referrer_hearts:,}</b>\n"
+		f"👀 Views : <b>{referrer_eyes:,}</b>\n\n"
+		"<b>━━━━━━━━━━━━━━</b>\n\n"
+		f"{hook_text}"
 	)
 
 
@@ -172,19 +294,17 @@ async def notify_referrer(
 	referred_user_id: int,
 	hearts_reward: int,
 	eyes_reward: int,
+	total_referrals: int,
+	referrer_hearts: int,
+	referrer_eyes: int,
 ) -> None:
-	referrer_doc = await get_user(int(referrer_id))
-	if not referrer_doc:
-		return
-
-	referrer_hearts = int(referrer_doc.get("hearts", 0) or 0)
-	referrer_eyes = int(referrer_doc.get("eyes", 0) or 0)
 	text = await build_referral_message(
 		referred_user_id,
 		hearts_reward,
 		eyes_reward,
 		referrer_hearts,
 		referrer_eyes,
+		total_referrals,
 	)
 	import os
 	photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "succesfull_referral.png")
@@ -263,6 +383,12 @@ async def finalize_pending_referral(referred_user_id: int, client=None) -> dict 
 	await reward_user_referral(referrer_id, hearts_reward, eyes_reward)
 	await mark_referral_rewarded(referred_user_id, True)
 
+	# Fetch fresh updated referrer doc to get correct balance and referrals count
+	updated_referrer_doc = await get_user(referrer_id)
+	total_referrals = int((updated_referrer_doc or {}).get("total_referrals", (updated_referrer_doc or {}).get("referrals", 0)) or 0)
+	referrer_hearts = int((updated_referrer_doc or {}).get("hearts", 0) or 0)
+	referrer_eyes = int((updated_referrer_doc or {}).get("eyes", 0) or 0)
+
 	# 4. Increment system stats for referrer's reward
 	from armada.database.system import increment_distributed_stats
 	await increment_distributed_stats(hearts_reward, eyes_reward)
@@ -270,9 +396,24 @@ async def finalize_pending_referral(referred_user_id: int, client=None) -> dict 
 	# 5. Notify referrer
 	if client is not None:
 		try:
-			await notify_referrer(client, referrer_id, referred_user_id, hearts_reward, eyes_reward)
+			await notify_referrer(
+				client,
+				referrer_id,
+				referred_user_id,
+				hearts_reward,
+				eyes_reward,
+				total_referrals,
+				referrer_hearts,
+				referrer_eyes
+			)
 		except Exception:
 			pass
+
+		# 5.1 Check and award milestones
+		try:
+			await check_and_award_referral_milestones(client, referrer_id, total_referrals)
+		except Exception:
+			logger.exception("Failed to check and award referral milestones for user %s", referrer_id)
 
 	# 6. Welcome bonus for referred user (if not already claimed)
 	welcome_bonus_claimed = False

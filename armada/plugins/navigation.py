@@ -1,7 +1,7 @@
 import asyncio
 from armada.__init__ import bot, filters, logger
 from armada.database.users import get_user
-from armada.utils.message_safe import safe_reply_photo
+from armada.utils.message_safe import safe_reply_photo, safe_edit_message_media
 from armada.database.daily_bonus import (
 	bonus_claim_guard,
 	build_bonus_cooldown_message,
@@ -60,6 +60,57 @@ async def nav_balance(client, message):
 	await safe_reply_photo(message, photo_path, caption=text)
 
 
+async def _build_referrals_page_text(client, user_id: int, user_doc: dict) -> str:
+	bot_username = await _get_bot_username(client)
+	referral_link = f"https://t.me/{bot_username}?start={user_id}" if bot_username else ""
+	referrals = int((user_doc or {}).get("total_referrals", (user_doc or {}).get("referrals", 0)) or 0)
+	
+	from armada.database.referrals import REFERRAL_RECORDS_COLLECTION, get_referral_reward, get_next_milestone_details
+	cursor = REFERRAL_RECORDS_COLLECTION.aggregate([
+		{"$match": {"referrer_id": int(user_id)}},
+		{"$group": {
+			"_id": None,
+			"total_hearts": {"$sum": "$reward"},
+		}}
+	])
+	res = await cursor.to_list(1)
+	hearts_earned = res[0]["total_hearts"] if res else 0
+	eyes_earned = hearts_earned * 10
+	
+	hearts_reward, eyes_reward = get_referral_reward(user_doc)
+	next_target, milestone_hearts, milestone_eyes = get_next_milestone_details(referrals)
+	
+	text = (
+		"<b>⌈ 👥 ʀᴇғᴇʀʀᴀʟs ⌋</b>\n\n"
+		"<b>━━━━━━━━━━━━━━</b>\n\n"
+		"<b>🚀 Referral Activity</b>\n\n"
+		f"👥 Referrals : <b>{referrals:,}</b>\n\n"
+		f"❤️ Likes Earned : <b>{hearts_earned:,}</b>\n"
+		f"👀 Views Earned : <b>{eyes_earned:,}</b>\n\n"
+		"<b>━━━━━━━━━━━━━━</b>\n\n"
+		"<b>🎁 Referral Reward</b>\n\n"
+		f"❤️ Likes : <b>+{hearts_reward:,}</b>\n"
+		f"👀 Views : <b>+{eyes_reward:,}</b>\n\n"
+		"Per successful referral.\n\n"
+		"<b>━━━━━━━━━━━━━━</b>\n\n"
+	)
+	
+	if next_target > 0:
+		text += (
+			"<b>🎯 Next Milestone</b>\n\n"
+			f"👥 Progress : <b>{referrals} / {next_target}</b>\n\n"
+			f"❤️ Bonus : <b>+{milestone_hearts:,}</b>\n"
+			f"👀 Bonus : <b>+{milestone_eyes:,}</b>\n\n"
+			"<b>━━━━━━━━━━━━━━</b>\n\n"
+		)
+		
+	text += (
+		"<b>🔗 Referral Link</b>\n\n"
+		f"<code>{referral_link}</code>"
+	)
+	return text
+
+
 @bot.on_message(filters.private & filters.regex(r"^⌈ 👥 ʀᴇғᴇʀʀᴀʟs ⌋$"))
 async def nav_referrals(client, message):
 	user = getattr(message, "from_user", None)
@@ -73,40 +124,77 @@ async def nav_referrals(client, message):
 
 	user_id = int(user.id)
 	user_doc = await get_user(user_id)
-	bot_username = await _get_bot_username(client)
-	referral_link = f"https://t.me/{bot_username}?start={user_id}" if bot_username else ""
-	referrals = int((user_doc or {}).get("total_referrals", (user_doc or {}).get("referrals", 0)) or 0)
 	
-	from armada.database.referrals import REFERRAL_RECORDS_COLLECTION, get_referral_reward
-	cursor = REFERRAL_RECORDS_COLLECTION.aggregate([
-		{"$match": {"referrer_id": int(user_id)}},
-		{"$group": {
-			"_id": None,
-			"total_hearts": {"$sum": "$reward"},
-		}}
+	text = await _build_referrals_page_text(client, user_id, user_doc)
+	
+	import os
+	from armada.utils.ui_labels import BTN_CLOSE
+	
+	photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "referral_program.png")
+	
+	markup = InlineKeyboardMarkup([
+		[InlineKeyboardButton("⌈ 🏆 ᴍɪʟᴇsᴛᴏɴᴇs ⌋", callback_data="referrals:milestones")],
+		[InlineKeyboardButton(BTN_CLOSE, callback_data="close")]
 	])
-	res = await cursor.to_list(1)
-	hearts_earned = res[0]["total_hearts"] if res else 0
-	eyes_earned = hearts_earned * 10
 	
-	hearts_reward, eyes_reward = get_referral_reward(user_doc)
+	await safe_reply_photo(message, photo_path, caption=text, reply_markup=markup)
 
-	text = (
-		"⌈ 👥 ʀᴇғᴇʀʀᴀʟs ⌋\n\n"
-		"<b>🚀 Referral Activity</b>\n"
-		f"👥 Referrals : <b>{referrals:,}</b>\n"
-		f"❤️ Likes Earned : <b>{hearts_earned:,}</b>\n"
-		f"👀 Views Earned : <b>{eyes_earned:,}</b>\n\n"
-		"━━━━━━━━━━━━━━\n\n"
-		f"<b>🎁 Per Referral</b>\n"
-		f"❤️ Likes : <b>+{hearts_reward:,}</b>  👀 Views : <b>+{eyes_reward:,}</b>\n\n"
-		"━━━━━━━━━━━━━━\n\n"
-		"<b>🔗 Your Referral Link</b>\n"
-		f"<code>{referral_link}</code>"
-	)
+
+@bot.on_callback_query(filters.regex(r"^referrals:(main|milestones)$"))
+async def referrals_navigation_callback(client, callback_query):
+	user = getattr(callback_query, "from_user", None)
+	if not user:
+		await callback_query.answer()
+		return
+	if not await enforce_access(client, callback_query):
+		return
+
+	user_id = int(user.id)
+	action = callback_query.matches[0].group(1)
+	
 	import os
 	photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "referral_program.png")
-	await safe_reply_photo(message, photo_path, caption=text)
+
+	if action == "milestones":
+		milestones_text = (
+			"<b>⌈ 🏆 ᴍɪʟᴇsᴛᴏɴᴇs ⌋</b>\n\n"
+			"<b>━━━━━━━━━━━━━━</b>\n\n"
+			"<b>🏆 Referral Milestones</b>\n\n"
+			"<b>👥 5 Referrals</b>\n\n"
+			"❤️ Likes : <b>+25</b>\n"
+			"👀 Views : <b>+500</b>\n\n"
+			"<b>━━━━━━━━━━━━━━</b>\n\n"
+			"<b>👥 10 Referrals</b>\n\n"
+			"❤️ Likes : <b>+75</b>\n"
+			"👀 Views : <b>+1,500</b>\n\n"
+			"<b>━━━━━━━━━━━━━━</b>\n\n"
+			"<b>👥 25 Referrals</b>\n\n"
+			"❤️ Likes : <b>+250</b>\n"
+			"👀 Views : <b>+5,000</b>\n\n"
+			"<b>━━━━━━━━━━━━━━</b>\n\n"
+			"<b>👥 50 Referrals</b>\n\n"
+			"❤️ Likes : <b>+750</b>\n"
+			"👀 Views : <b>+15,000</b>"
+		)
+		from armada.utils.ui_labels import BTN_BACK, BTN_CLOSE
+		markup = InlineKeyboardMarkup([
+			[
+				InlineKeyboardButton(BTN_BACK, callback_data="referrals:main"),
+				InlineKeyboardButton(BTN_CLOSE, callback_data="close")
+			]
+		])
+		await safe_edit_message_media(callback_query.message, photo_path, caption=milestones_text, reply_markup=markup)
+		await callback_query.answer()
+	else:
+		user_doc = await get_user(user_id)
+		text = await _build_referrals_page_text(client, user_id, user_doc)
+		from armada.utils.ui_labels import BTN_CLOSE
+		markup = InlineKeyboardMarkup([
+			[InlineKeyboardButton("⌈ 🏆 ᴍɪʟᴇsᴛᴏɴᴇs ⌋", callback_data="referrals:milestones")],
+			[InlineKeyboardButton(BTN_CLOSE, callback_data="close")]
+		])
+		await safe_edit_message_media(callback_query.message, photo_path, caption=text, reply_markup=markup)
+		await callback_query.answer()
 
 
 @bot.on_message(filters.private & filters.regex(r"^⌈ 🎲 ᴅᴀɪʟʏ ʙᴏɴᴜs ⌋$"))
@@ -124,9 +212,10 @@ async def nav_daily_bonus(client, message):
 	async with bonus_claim_guard(user_id):
 		try:
 			user_doc = await get_user(user_id)
+			streak = int((user_doc or {}).get("daily_streak", 0) or 0)
 			remaining_seconds = get_daily_bonus_remaining_seconds((user_doc or {}).get("last_bonus_claim"))
 			if remaining_seconds > 0:
-				await message.reply(build_bonus_cooldown_message(remaining_seconds), parse_mode=ParseMode.HTML)
+				await message.reply(build_bonus_cooldown_message(remaining_seconds, streak), parse_mode=ParseMode.HTML)
 				return
 
 			dice_message = await client.send_dice(chat_id=user_id, emoji="🎲")
@@ -144,16 +233,18 @@ async def nav_daily_bonus(client, message):
 			if roll == JACKPOT_ROLL:
 				await send_bonus_jackpot_reaction(client, user_id, int(getattr(dice_message, "id", 0) or 0))
 
-			claimed_user = await claim_daily_bonus(user_id, roll)
+			claimed_user = await claim_daily_bonus(user_id, roll, client=client)
 			if not claimed_user:
 				latest_user = await get_user(user_id)
 				remaining_seconds = get_daily_bonus_remaining_seconds((latest_user or {}).get("last_bonus_claim"))
-				await message.reply(build_bonus_cooldown_message(remaining_seconds), parse_mode=ParseMode.HTML)
+				latest_streak = int((latest_user or {}).get("daily_streak", 0) or 0)
+				await message.reply(build_bonus_cooldown_message(remaining_seconds, latest_streak), parse_mode=ParseMode.HTML)
 				return
 
 			new_hearts = int((claimed_user or {}).get("hearts", 0) or 0)
 			new_eyes = int((claimed_user or {}).get("eyes", 0) or 0)
-			text = build_bonus_result_message(roll, hearts_reward, eyes_reward, new_hearts, new_eyes)
+			new_streak = int((claimed_user or {}).get("daily_streak", 0) or 0)
+			text = build_bonus_result_message(roll, hearts_reward, eyes_reward, new_hearts, new_eyes, new_streak)
 			
 			import os
 			if roll == JACKPOT_ROLL:

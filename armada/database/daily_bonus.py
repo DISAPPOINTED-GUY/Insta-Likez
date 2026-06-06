@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Any, Final, cast
 
 from pymongo import ReturnDocument
 
-from armada.__init__ import async_db
+from pyrogram.enums import ParseMode
+from armada.__init__ import async_db, logger
+from armada.utils.message_safe import safe_send_photo
+from armada.database.users import get_user
 
 USERS_COLLECTION = async_db["users"]
 
@@ -23,6 +27,13 @@ BONUS_REWARD_TABLE: dict[int, tuple[int, int]] = {
 }
 _BONUS_LOCKS: dict[int, asyncio.Lock] = {}
 _BONUS_LOCKS_GUARD = asyncio.Lock()
+
+STREAK_REWARDS = {
+	3: {"hearts": 5, "eyes": 200},
+	7: {"hearts": 10, "eyes": 500},
+	14: {"hearts": 20, "eyes": 1000},
+	30: {"hearts": 50, "eyes": 5000}
+}
 
 def get_bonus_reward(roll: int) -> tuple[int, int]:
 	return BONUS_REWARD_TABLE.get(int(roll), (0, 0))
@@ -58,41 +69,47 @@ def format_bonus_cooldown(remaining_seconds: int) -> str:
 	return f"{hours}h {minutes}m"
 
 
-def build_bonus_cooldown_message(remaining_seconds: int) -> str:
+def build_bonus_cooldown_message(remaining_seconds: int, streak: int) -> str:
 	formatted_remaining = format_bonus_cooldown(remaining_seconds)
 	return (
-		"⌈ 🎲 ᴅᴀɪʟʏ ʙᴏɴᴜs ⌋\n\n"
-		"━━━━━━━━━━━━━━\n\n"
-		f"<b>You have already claimed your Daily Bonus❗\n\n Come Back In:</b> <code>{formatted_remaining}</code> <b> for another bonus🚩"
+		"<b>⌈ 🎲 ᴅᴀɪʟʏ ʙᴏɴᴜs ⌋</b>\n\n"
+		"<b>━━━━━━━━━━━━━━</b>\n\n"
+		f"<b>You have already claimed your Daily Bonus❗\n\n Come Back In:</b> <code>{formatted_remaining}</code> <b> for another bonus🚩</b>\n\n"
+		"<b>━━━━━━━━━━━━━━</b>\n\n"
+		f"🔥 Current Streak : <b>{streak} Days</b>"
 	)
 
 
-def build_bonus_result_message(roll: int, hearts_reward: int, eyes_reward: int, new_hearts: int, new_eyes: int) -> str:
+def build_bonus_result_message(roll: int, hearts_reward: int, eyes_reward: int, new_hearts: int, new_eyes: int, streak: int) -> str:
 	roll = int(roll)
 	if roll == JACKPOT_ROLL:
 		return (
-			"⌈ 🎲 ᴅᴀɪʟʏ ʙᴏɴᴜs ⌋\n\n"
-			"━━━━━━━━━━━━━━\n\n"
+			"<b>⌈ 🎲 ᴅᴀɪʟʏ ʙᴏɴᴜs ⌋</b>\n\n"
+			"<b>━━━━━━━━━━━━━━</b>\n\n"
 			"<b>🎁 Rewards</b>\n"
 			f"❤️ Likes : <b>+{hearts_reward:,}</b>\n"
 			f"👀 Views : <b>+{eyes_reward:,}</b>\n\n"
-			"━━━━━━━━━━━━━━\n\n"
+			"<b>━━━━━━━━━━━━━━</b>\n\n"
 			"<b>💰 Balance</b>\n"
 			f"❤️ Likes : <b>{new_hearts:,}</b>\n"
-			f"👀 Views : <b>{new_eyes:,}</b>"
+			f"👀 Views : <b>{new_eyes:,}</b>\n\n"
+			"<b>━━━━━━━━━━━━━━</b>\n\n"
+			f"🔥 Current Streak : <b>{streak} Days</b>"
 		)
 
 	return (
-		"\u2308 \ud83c\udfb2 \u1d05\u1d00\u026a\u029f\u028f \u0299\u1d0f\u0274\u1d1as \u230b\n\n"
+		"<b>\u2308 \ud83c\udfb2 \u1d05\u1d00\u026a\u029f\u028f \u0299\u1d0f\u0274\u1d1as \u230b</b>\n\n"
 		f"<b>🎲 Roll: {roll}</b>\n\n"
-		"━━━━━━━━━━━━━━\n\n"
+		"<b>━━━━━━━━━━━━━━</b>\n\n"
 		"<b>🎁 Rewards</b>\n"
 		f"❤️ Likes : <b>+{hearts_reward:,}</b>\n"
 		f"👀 Views : <b>+{eyes_reward:,}</b>\n\n"
-		"━━━━━━━━━━━━━━\n\n"
+		"<b>━━━━━━━━━━━━━━</b>\n\n"
 		"<b>💰 Balance</b>\n"
 		f"❤️ Likes : <b>{new_hearts:,}</b>\n"
-		f"👀 Views : <b>{new_eyes:,}</b>"
+		f"👀 Views : <b>{new_eyes:,}</b>\n\n"
+		"<b>━━━━━━━━━━━━━━</b>\n\n"
+		f"🔥 Current Streak : <b>{streak} Days</b>"
 	)
 
 
@@ -113,42 +130,101 @@ async def bonus_claim_guard(user_id: int):
 		yield
 
 
-async def claim_daily_bonus(user_id: int, roll: int) -> dict | None:
+async def claim_daily_bonus(user_id: int, roll: int, client=None) -> dict | None:
 	roll = int(roll)
 	hearts, eyes = get_bonus_reward(roll)
 	if hearts <= 0:
 		return None
 
+	user_doc = await get_user(user_id)
+	if not user_doc:
+		return None
+
 	now_ts = int(datetime.now(timezone.utc).timestamp())
-	cutoff_ts = now_ts - BONUS_COOLDOWN_SECONDS
+	last_bonus_claim = user_doc.get("last_bonus_claim")
+
+	# 1. Calculate streak
+	current_streak = int(user_doc.get("daily_streak", 0) or 0)
+	highest_streak = int(user_doc.get("highest_streak", 0) or 0)
+
+	if last_bonus_claim is None:
+		new_streak = 1
+	else:
+		last_bonus_ts = _coerce_timestamp(last_bonus_claim)
+		if last_bonus_ts is None:
+			new_streak = 1
+		else:
+			time_diff = now_ts - last_bonus_ts
+			# If claim is within 48 hours (cooldown + 24 hours grace), it is consecutive
+			if time_diff <= 172800:
+				new_streak = current_streak + 1
+			else:
+				new_streak = 1
+
+	new_highest = max(highest_streak, new_streak)
+
+	# 2. Check for streak rewards
+	streak_hearts = 0
+	streak_eyes = 0
+	if new_streak in STREAK_REWARDS:
+		streak_hearts = STREAK_REWARDS[new_streak]["hearts"]
+		streak_eyes = STREAK_REWARDS[new_streak]["eyes"]
+
+	# 3. Update database
+	inc_query = {
+		"hearts": hearts + streak_hearts,
+		"eyes": eyes + streak_eyes,
+		"balance": hearts + streak_hearts,
+		"likes": hearts + streak_hearts,
+		"total_bonus_claims": 1,
+	}
+	
+	set_query = {
+		"last_bonus_claim": now_ts,
+		"daily_streak": new_streak,
+		"highest_streak": new_highest,
+	}
+
 	claimed_user = await USERS_COLLECTION.find_one_and_update(
+		{"$or": [{"user_id": int(user_id)}, {"_id": int(user_id)}]},
 		{
-			"$and": [
-				{"$or": [{"user_id": int(user_id)}, {"_id": int(user_id)}]},
-				{
-					"$or": [
-						{"last_bonus_claim": None},
-						{"last_bonus_claim": {"$exists": False}},
-						{"last_bonus_claim": {"$lte": cutoff_ts}},
-					],
-				},
-			],
+			"$inc": inc_query,
+			"$set": set_query
 		},
-		{
-			"$set": {"last_bonus_claim": now_ts},
-			"$inc": {
-				"hearts": hearts,
-				"eyes": eyes,
-				"balance": hearts, # compatibility
-				"likes": hearts, # compatibility
-				"total_bonus_claims": 1,
-			},
-		},
-		return_document=ReturnDocument.AFTER,
+		return_document=ReturnDocument.AFTER
 	)
+
 	if claimed_user:
 		from armada.database.system import increment_distributed_stats
-		await increment_distributed_stats(hearts, eyes)
+		await increment_distributed_stats(hearts + streak_hearts, eyes + streak_eyes)
+
+		# 4. Trigger streak milestone notification if achieved
+		if streak_hearts > 0 and client is not None:
+			try:
+				text = (
+					"<b>⌈ 🔥 sᴛʀᴇᴀᴋ ʀᴇᴡᴀʀᴅ ⌋</b>\n\n"
+					"<b>━━━━━━━━━━━━━━</b>\n\n"
+					f"🔥 <b>{new_streak} Day Streak Reached</b>\n\n"
+					f"You've claimed your Daily Bonus for {new_streak} days in a row.\n\n"
+					"<b>━━━━━━━━━━━━━━</b>\n\n"
+					"🎁 <b>Bonus Rewards Added</b>\n\n"
+					f"❤️ Likes : <b>+{streak_hearts:,}</b>\n"
+					f"👀 Views : <b>+{streak_eyes:,}</b>\n\n"
+					"<b>━━━━━━━━━━━━━━</b>\n\n"
+					"🚀 Don't break your streak."
+				)
+				import os
+				photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "daily_bonus.png")
+				await safe_send_photo(
+					client,
+					user_id,
+					photo_path,
+					caption=text,
+					parse_mode=ParseMode.HTML
+				)
+			except Exception:
+				logger.exception("Failed to send streak notification to user %s", user_id)
+
 	return claimed_user or None
 
 
