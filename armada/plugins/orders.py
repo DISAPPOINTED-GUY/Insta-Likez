@@ -126,11 +126,11 @@ async def _render_orders_page(user_id: int, page: int = 1) -> tuple[str, InlineK
     text = (
         "⌈ 📦 ᴏʀᴅᴇʀs ⌋\n\n"
         "<b>📊 Orders Status</b>\n"
-        f"📦 Total: <b>{total_orders:,}</b>\n\n"
-        f"🟢 Completed: <b>{completed:,}</b>\n"
-        f"🔵 Processing: <b>{processing:,}</b>\n"
-        f"🟡 Pending: <b>{pending:,}</b>\n"
-        f"🔴 Failed: <b>{failed:,}</b>\n\n"
+        f"📦 Total : <b>{total_orders:,}</b>\n\n"
+        f"🟢 Completed : <b>{completed:,}</b>\n"
+        f"🔵 Processing : <b>{processing:,}</b>\n"
+        f"🟡 Pending : <b>{pending:,}</b>\n"
+        f"🔴 Failed : <b>{failed:,}</b>\n\n"
         "━━━━━━━━━━━━━━\n\n"
         f"<i>Page {page} / {total_pages}</i>"
     )
@@ -200,9 +200,9 @@ async def _render_order_details(user_id: int, order_id: str, page: int) -> tuple
     text_lines = [
         "⌈ 📦 ᴏʀᴅᴇʀ ᴅᴇᴛᴀɪʟs ⌋\n\n"
         "<b>📦 Order Details</b>\n"
-        f"ID: <code>{order_id}</code>\n"
-        f"Asset: {asset_display}  Qty: <b>{order.get('quantity', 0):,}</b>\n"
-        f"Status: {status_display}\n"
+        f"ID : <code>{order_id}</code>\n"
+        f"Asset : {asset_display}  Qty : <b>{order.get('quantity', 0):,}</b>\n"
+        f"Status : {status_display}\n"
     ]
 
     # Dynamically display Activity Timeline if available
@@ -213,10 +213,10 @@ async def _render_order_details(user_id: int, order_id: str, page: int) -> tuple
         if created_at_raw:
             created_at_str = _format_ist_datetime(created_at_raw)
             relative_age = _get_relative_time_string(created_at_raw)
-            text_lines.append(f"<b>Created:</b> {created_at_str} {relative_age}\n")
+            text_lines.append(f"<b>Created :</b> {created_at_str} {relative_age}\n")
         if updated_at_raw:
             updated_at_str = _format_ist_datetime(updated_at_raw)
-            text_lines.append(f"<b>Updated:</b> {updated_at_str}\n")
+            text_lines.append(f"<b>Updated :</b> {updated_at_str}\n")
 
     # Dynamically display Status History newest entry if available
     history = order.get("status_history")
@@ -229,8 +229,8 @@ async def _render_order_details(user_id: int, order_id: str, page: int) -> tuple
                 h_time_str = _format_ist_datetime(h_time_raw)
                 text_lines.append(
                     "━━━━━━━━━━━━━━\n\n"
-                    f"<b>🔄 Latest:</b> {h_status}\n"
-                    f"<b>Time:</b> {h_time_str}\n"
+                    f"<b>🔄 Latest :</b> {h_status}\n"
+                    f"<b>Time :</b> {h_time_str}\n"
                 )
         except Exception:
             pass

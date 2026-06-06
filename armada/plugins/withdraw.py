@@ -229,7 +229,7 @@ async def handle_withdraw_link(client, message, state_doc):
     text = (
         "⌈ 💸 ᴏʀᴅᴇʀ sᴇᴛᴜᴘ ⌋\n\n"
         "<b>📈 Quantity Selection</b>\n"
-        f"{emoji} Available {label}: <b>{balance}</b>\n\n"
+        f"{emoji} Available {label} : <b>{balance:,}</b>\n\n"
         "<i>Enter the quantity to withdraw.</i>"
     )
     await safe_reply_photo(message, _PROCESSING_PHOTO, caption=text, parse_mode=ParseMode.HTML)
@@ -321,7 +321,7 @@ async def handle_withdraw_quantity(client, message, state_doc):
     text = (
         "⌈ 💸 ʀᴇᴠɪᴇᴡ ᴏʀᴅᴇʀ ⌋\n\n"
         "<b>📦 Order Details</b>\n"
-        f"{type_label}  <b>{quantity:,}</b>\n\n"
+        f"{type_label} : <b>{quantity:,}</b>\n\n"
         "━━━━━━━━━━━━━━\n\n"
         "<b>🎯 Target</b>\n"
         f"<code>{link}</code>\n\n"
@@ -491,9 +491,9 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
         text = (
             "⌈ 💸 ᴏʀᴅᴇʀ sᴜʙᴍɪᴛᴛᴇᴅ ⌋\n\n"
             "<b>✅ Campaign Activated</b>\n"
-            f"{type_label}  <b>{quantity:,}</b>\n\n"
+            f"{type_label} : <b>{quantity:,}</b>\n\n"
             "━━━━━━━━━━━━━━\n\n"
-            f"Campaign ID: <code>{order_id}</code>"
+            f"Campaign ID : <code>{order_id}</code>"
         )
         await callback_query.message.edit_caption(text, parse_mode=ParseMode.HTML)
         await callback_query.answer("Order successfully placed!")
@@ -556,11 +556,11 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
             "The transaction is being held for verification.\n\n"
             "━━━━━━━━━━━━━━\n\n"
             "<b>📦 Order Details</b>\n\n"
-            f"Type          {type_label}\n"
-            f"Quantity      {quantity}\n"
-            f"Link          <code>{link}</code>\n\n"
+            f"Type : {type_label}\n"
+            f"Quantity : <b>{quantity:,}</b>\n"
+            f"Link : <code>{link}</code>\n\n"
             "━━━━━━━━━━━━━━\n\n"
-            "<b>Status</b>        Verification Required"
+            "Status : <b>Verification Required</b>"
         )
         await callback_query.message.edit_caption(text, parse_mode=ParseMode.HTML)
         await callback_query.answer("Order pending verification.", show_alert=True)
@@ -592,13 +592,12 @@ async def send_proof_log(client, user, withdraw_type, quantity, link, order_id, 
                 f"{username_line}\n\n"
                 "━━━━━━━━━━━━━━\n\n"
                 "<b>📦 Order Details</b>\n\n"
-                f"Type          {type_line}\n"
-                f"Quantity      {quantity}\n"
-                f"Link          <code>{link}</code>\n"
-                f"ID            <b>{order_id}</b>\n\n"
+                f"Type : {type_line}\n"
+                f"Quantity : <b>{quantity:,}</b>\n"
+                f"Link : <code>{link}</code>\n"
+                f"ID : <b>{order_id}</b>\n\n"
                 "━━━━━━━━━━━━━━\n\n"
-                "<b>📊 Status</b>\n"
-                f"{status}\n\n"
+                "<b>📊 Status :</b> <b>{status}</b>\n\n"
                 "━━━━━━━━━━━━━━\n\n"
                 f"🕒 <code>{time_str}</code>"
             )

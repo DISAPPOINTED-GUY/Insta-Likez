@@ -63,15 +63,15 @@ def format_total_bot_stats(data) -> str:
 		"⌈ 📊 sᴛᴀᴛs ⌋\n\n"
 		"━━━━━━━━━━━━━━\n\n"
 		"<b>👥 Community</b>\n\n"
-		f"<b>👥 Users          {total_users:,}</b>\n"
-		f"<b>👥 Referrals      {total_referrals:,}</b>\n\n"
+		f"<b>👥 Users : {total_users:,}</b>\n"
+		f"<b>👥 Referrals : {total_referrals:,}</b>\n\n"
 		"━━━━━━━━━━━━━━\n\n"
 		"<b>❤️ Withdrawals</b>\n\n"
-		f"<b>❤️ Likes          {hearts_distributed:,}</b>\n"
-		f"<b>👀 Views          {eyes_distributed:,}</b>\n\n"
+		f"<b>❤️ Likes : {hearts_distributed:,}</b>\n"
+		f"<b>👀 Views : {eyes_distributed:,}</b>\n\n"
 		"━━━━━━━━━━━━━━\n\n"
 		"<b>📈 Activity</b>\n\n"
-		f"<b>🎲 Bonus Claims   {bonus_claims:,}</b>\n"
+		f"<b>🎲 Bonus Claims : {bonus_claims:,}</b>\n"
 	)
 
 
@@ -94,19 +94,19 @@ def format_user_stats_panel(data) -> str:
 			"⌈ ⚙️ ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋",
 			"",
 			"<b>👥 Community</b>",
-			f"Total: <b>{total_users:,}</b>  Normal: <b>{normal_users:,}</b>  Active: <b>{active_users:,}</b>",
-			f"Referrals: <b>{total_referrals:,}</b>",
+			f"Total : <b>{total_users:,}</b>  Normal : <b>{normal_users:,}</b>  Active : <b>{active_users:,}</b>",
+			f"Referrals : <b>{total_referrals:,}</b>",
 			"",
 			"━━━━━━━━━━━━━━",
 			"",
 			"<b>📊 Distribution</b>",
-			f"❤️ Likes: <b>{hearts_distributed:,}</b>",
-			f"👀 Views: <b>{eyes_distributed:,}</b>",
-			f"🎲 Bonus Claims: <b>{bonus_claims:,}</b>  💸 Withdrawals: <b>{total_withdrawals:,}</b>",
+			f"❤️ Likes : <b>{hearts_distributed:,}</b>",
+			f"👀 Views : <b>{eyes_distributed:,}</b>",
+			f"🎲 Bonus Claims : <b>{bonus_claims:,}</b>  💸 Withdrawals : <b>{total_withdrawals:,}</b>",
 			"",
 			"━━━━━━━━━━━━━━",
 			"",
-			f"<b>📈 Conversion:</b> {conversion_rate}%  <b>🕒 Uptime:</b> {uptime_days}d",
+			f"<b>📈 Conversion :</b> {conversion_rate}%  <b>🕒 Uptime :</b> {uptime_days}d",
 		]
 	)
 

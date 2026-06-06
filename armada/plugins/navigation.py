@@ -47,13 +47,13 @@ async def nav_balance(client, message):
 	text = (
 		"⌈ 💰 ʙᴀʟᴀɴᴄᴇ ⌋\n\n"
 		"<b>💰 Current Balance</b>\n"
-		f"<b>❤️ Likes      {hearts:,}</b>\n"
-		f"<b>👀 Views      {eyes:,}</b>\n"
-		f"<b>🏅 Tier      {tier}</b>\n\n"
+		f"<b>❤️ Likes : {hearts:,}</b>\n"
+		f"<b>👀 Views : {eyes:,}</b>\n"
+		f"<b>🏅 Tier : {tier}</b>\n\n"
 		"━━━━━━━━━━━━━━\n\n"
 		"<b>🎯 Withdrawal Progress</b>\n"
-		f"<b>❤️ Likes      {hearts:,}</b> / <b>{req_hearts:,}</b>\n"
-		f"<b>👀 Views      {eyes:,}</b> / <b>{req_eyes:,}</b>"
+		f"<b>❤️ Likes : {hearts:,}</b> / <b>{req_hearts:,}</b>\n"
+		f"<b>👀 Views : {eyes:,}</b> / <b>{req_eyes:,}</b>"
 	)
 	import os
 	photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "balance.png")
@@ -94,12 +94,12 @@ async def nav_referrals(client, message):
 	text = (
 		"⌈ 👥 ʀᴇғᴇʀʀᴀʟs ⌋\n\n"
 		"<b>🚀 Referral Activity</b>\n"
-		f"👥 Referrals: <b>{referrals:,}</b>\n"
-		f"❤️ Likes Earned: <b>{hearts_earned:,}</b>\n"
-		f"👀 Views Earned: <b>{eyes_earned:,}</b>\n\n"
+		f"👥 Referrals : <b>{referrals:,}</b>\n"
+		f"❤️ Likes Earned : <b>{hearts_earned:,}</b>\n"
+		f"👀 Views Earned : <b>{eyes_earned:,}</b>\n\n"
 		"━━━━━━━━━━━━━━\n\n"
 		f"<b>🎁 Per Referral</b>\n"
-		f"❤️ <b>+{hearts_reward:,}</b> Likes  👀 <b>+{eyes_reward:,}</b> Views\n\n"
+		f"❤️ Likes : <b>+{hearts_reward:,}</b>  👀 Views : <b>+{eyes_reward:,}</b>\n\n"
 		"━━━━━━━━━━━━━━\n\n"
 		"<b>🔗 Your Referral Link</b>\n"
 		f"<code>{referral_link}</code>"
@@ -211,8 +211,8 @@ async def nav_withdraw(client, message):
 		text = (
 			"⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋\n\n"
 			"<b>🎯 Withdrawal Progress</b>\n"
-			f"❤️ Likes      <b>{hearts:,}</b> / <b>{req_hearts:,}</b>\n"
-			f"👀 Views      <b>{eyes:,}</b> / <b>{req_eyes:,}</b>\n\n"
+			f"❤️ Likes : <b>{hearts:,}</b> / <b>{req_hearts:,}</b>\n"
+			f"👀 Views : <b>{eyes:,}</b> / <b>{req_eyes:,}</b>\n\n"
 			"━━━━━━━━━━━━━━\n\n"
 			"<i>Keep earning to unlock withdrawals.</i>"
 		)

@@ -135,7 +135,7 @@ async def build_referral_message(
 	referrer_eyes: int,
 ) -> str:
 	user_doc = await get_user(int(referred_user_id))
-	display_name = "Referred User"
+	display_name = ""
 	if user_doc:
 		first_name = str(user_doc.get("first_name") or "").strip()
 		last_name = str(user_doc.get("last_name") or "").strip()
@@ -146,21 +146,23 @@ async def build_referral_message(
 			username = str(user_doc.get("username") or "").strip().lstrip("@")
 			if username:
 				display_name = f"@{username}"
-	mention_line = f'<a href="tg://user?id={int(referred_user_id)}">{escape(display_name)}</a>'
+	if not display_name:
+		display_name = f"User {referred_user_id}"
+
+	if referred_user_id and int(referred_user_id) > 0:
+		identity_block = f'👤 New Referral\n\n<a href="tg://user?id={int(referred_user_id)}">{escape(display_name)}</a>'
+	else:
+		identity_block = f'👤 New Referral\n\n{escape(display_name)}'
+
 	return (
 		"⌈ 👥 ʀᴇғᴇʀʀᴀʟs ⌋\n\n"
 		"━━━━━━━━━━━━━━\n\n"
 		"<b>🎉 Referral Successful</b>\n\n"
-		"👤 Referred User\n\n"
-		f"{mention_line}\n\n"
+		f"{identity_block}\n\n"
 		"━━━━━━━━━━━━━━\n\n"
 		"<b>🎁 Rewards Added</b>\n\n"
-		f"❤️ Likes      <b>+{hearts_reward:,}</b>\n"
-		f"👀 Views      <b>+{eyes_reward:,}</b>\n\n"
-		"━━━━━━━━━━━━━━\n\n"
-		"<b>💰 Updated Balance</b>\n\n"
-		f"❤️ Likes      <b>{referrer_hearts:,}</b>\n"
-		f"👀 Views      <b>{referrer_eyes:,}</b>"
+		f"❤️ Likes : <b>+{hearts_reward:,}</b>\n"
+		f"👀 Views : <b>+{eyes_reward:,}</b>"
 	)
 
 
@@ -294,11 +296,13 @@ async def send_welcome_bonus_screen(client, user_id: int):
 	text = (
 		"⌈ 🎁 ᴡᴇʟᴄᴏᴍᴇ ⌋\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"🪪 Account Activated\n\n"
-		"❤️ Likes      +20\n"
-		"👀 Views      +200\n\n"
+		"🎊 <b>Welcome to our bot</b>\n\n"
+		"<b>As a thank-you for joining, we've added a free starter reward to your balance.</b>\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"Starter balance has been added."
+		"❤️ Likes : <b>+20</b>\n"
+		"👀 Views : <b>+200</b>\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"🎯 Complete daily rewards and referrals to earn more."
 	)
 	try:
 		welcome_msg = await client.send_message(user_id, text, parse_mode=ParseMode.HTML)

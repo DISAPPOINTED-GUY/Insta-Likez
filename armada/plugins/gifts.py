@@ -405,7 +405,7 @@ async def handle_targeted_amount(client, message, state_doc):
     )
 
     type_label = "❤️ Likes" if asset == "likes" else "👀 Views"
-    await show_targeted_confirmation(message, recipient, type_label, f"{amount:,}")
+    await show_targeted_confirmation(message, recipient, type_label, f"<b>{amount:,}</b>")
 
 # ── Targeted Gifting: Hearts Amount (Both) ───────────────────────────────────
 async def handle_targeted_hearts_amount(client, message, state_doc):
@@ -505,16 +505,16 @@ async def handle_targeted_eyes_amount(client, message, state_doc):
     )
 
     hearts_qty = state_doc["gift_hearts_amount"]
-    await show_targeted_confirmation(message, recipient, "❤️ Likes + 👀 Views", f"Likes: {hearts_qty:,}\nViews: {amount:,}")
+    await show_targeted_confirmation(message, recipient, "❤️ Likes + 👀 Views", f"Likes : <b>{hearts_qty:,}</b>\nViews : <b>{amount:,}</b>")
 
 async def show_targeted_confirmation(message, recipient, type_label, amt_label):
     text = (
         "⌈ 🎁 ᴄᴏɴғɪʀᴍ ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
         "<b>🎯 Targeted Distribution</b>\n\n"
-        f"Recipient      <code>{recipient}</code>\n"
-        f"Asset          {type_label}\n"
-        f"Amount         {amt_label}\n\n"
+        f"Recipient : <code>{recipient}</code>\n"
+        f"Asset : {type_label}\n"
+        f"Amount : {amt_label}\n\n"
         "━━━━━━━━━━━━━━\n\n"
         "Confirm distribution details."
     )
@@ -742,7 +742,7 @@ async def handle_giveaway_amount(client, message, state_doc):
     )
 
     type_label = "❤️ Likes" if asset == "likes" else "👀 Views"
-    await show_giveaway_confirmation(message, type_label, f"{amount:,}")
+    await show_giveaway_confirmation(message, type_label, f"<b>{amount:,}</b>")
 
 # ── Giveaway: Hearts Amount (Both) ───────────────────────────────────────────
 async def handle_giveaway_hearts_amount(client, message, state_doc):
@@ -841,15 +841,15 @@ async def handle_giveaway_eyes_amount(client, message, state_doc):
     )
 
     hearts_qty = state_doc["gift_hearts_amount"]
-    await show_giveaway_confirmation(message, "❤️ Likes + 👀 Views", f"Likes: {hearts_qty:,}\nViews: {amount:,}")
+    await show_giveaway_confirmation(message, "❤️ Likes + 👀 Views", f"Likes : <b>{hearts_qty:,}</b>\nViews : <b>{amount:,}</b>")
 
 async def show_giveaway_confirmation(message, type_label, amt_label):
     text = (
         "⌈ 🎁 ᴄᴏɴғɪʀᴍ ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
         "<b>🎉 Giveaway Creation</b>\n\n"
-        f"Asset          {type_label}\n"
-        f"Amount         {amt_label}\n\n"
+        f"Asset : {type_label}\n"
+        f"Amount : {amt_label}\n\n"
         "━━━━━━━━━━━━━━\n\n"
         "Confirm giveaway creation."
     )
@@ -921,7 +921,7 @@ async def gift_giveaway_confirm(client, callback_query):
     text = (
         "⌈ 🎉 ɢɪᴠᴇᴀᴡᴀʏ ⌋\n\n"
         "<b>✅ Distribution Key Created</b>\n"
-        f"❤️ Likes: <b>{hearts_qty:,}</b>  👀 Views: <b>{eyes_qty:,}</b>\n\n"
+        f"❤️ Likes : <b>{hearts_qty:,}</b>  👀 Views : <b>{eyes_qty:,}</b>\n\n"
         "━━━━━━━━━━━━━━\n\n"
         "<b>Key</b>\n"
         f"<code>{unique_key}</code>"
@@ -1128,13 +1128,13 @@ async def user_redeem_key_interceptor(client, message):
     # Render results
     notify_parts = []
     if hearts_reward > 0:
-        notify_parts.append(f"❤️ +{hearts_reward:,} Likes")
+        notify_parts.append(f"❤️ Likes : <b>+{hearts_reward:,}</b>")
     if eyes_reward > 0:
-        notify_parts.append(f"👀 +{eyes_reward:,} Views")
+        notify_parts.append(f"👀 Views : <b>+{eyes_reward:,}</b>")
 
     text = (
         "⌈ 🎁 ʀᴇᴅᴇᴇᴍᴇᴅ ⌋\n\n"
-        "<b>✅ Rewards Added</b>\n"
+        "<b>✅ Rewards Added</b>\n\n"
         + "\n".join(notify_parts)
     )
     import os

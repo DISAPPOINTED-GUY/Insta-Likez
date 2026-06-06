@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
@@ -74,12 +74,12 @@ def build_bonus_result_message(roll: int, hearts_reward: int, eyes_reward: int, 
 			"⌈ 🎲 ᴅᴀɪʟʏ ʙᴏɴᴜs ⌋\n\n"
 			"━━━━━━━━━━━━━━\n\n"
 			"<b>🎁 Rewards</b>\n"
-			f"❤️ Likes: <b>+{hearts_reward}</b>\n"
-			f"👀 Views: <b>+{eyes_reward}</b>\n\n"
+			f"❤️ Likes : <b>+{hearts_reward:,}</b>\n"
+			f"👀 Views : <b>+{eyes_reward:,}</b>\n\n"
 			"━━━━━━━━━━━━━━\n\n"
 			"<b>💰 Balance</b>\n"
-			f"❤️ Likes: <b>{new_hearts}</b>\n"
-			f"👀 Views: <b>{new_eyes}</b>"
+			f"❤️ Likes : <b>{new_hearts:,}</b>\n"
+			f"👀 Views : <b>{new_eyes:,}</b>"
 		)
 
 	return (
@@ -87,12 +87,12 @@ def build_bonus_result_message(roll: int, hearts_reward: int, eyes_reward: int, 
 		f"<b>🎲 Roll: {roll}</b>\n\n"
 		"━━━━━━━━━━━━━━\n\n"
 		"<b>🎁 Rewards</b>\n"
-		f"❤️ Likes: <b>+{hearts_reward}</b>\n"
-		f"👀 Views: <b>+{eyes_reward}</b>\n\n"
+		f"❤️ Likes : <b>+{hearts_reward:,}</b>\n"
+		f"👀 Views : <b>+{eyes_reward:,}</b>\n\n"
 		"━━━━━━━━━━━━━━\n\n"
 		"<b>💰 Balance</b>\n"
-		f"❤️ Likes: <b>{new_hearts}</b>\n"
-		f"👀 Views: <b>{new_eyes}</b>"
+		f"❤️ Likes : <b>{new_hearts:,}</b>\n"
+		f"👀 Views : <b>{new_eyes:,}</b>"
 	)
 
 
