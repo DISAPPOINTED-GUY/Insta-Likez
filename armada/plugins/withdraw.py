@@ -487,15 +487,35 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
         }
         await orders_collection.insert_one(order_doc)
 
-        type_label = "❤️ Likes" if withdraw_type == "likes" else "👀 Views"
+        type_icon = "❤️" if withdraw_type == "likes" else "👀"
+        type_label = "Likes" if withdraw_type == "likes" else "Views"
+        
         text = (
-            "⌈ 💸 ᴏʀᴅᴇʀ sᴜʙᴍɪᴛᴛᴇᴅ ⌋\n\n"
-            "<b>✅ Campaign Activated</b>\n"
-            f"{type_label} : <b>{quantity:,}</b>\n\n"
-            "━━━━━━━━━━━━━━\n\n"
-            f"Campaign ID : <code>{order_id}</code>"
+            "<b>⌈ 💸 ᴏʀᴅᴇʀ sᴜʙᴍɪᴛᴛᴇᴅ ⌋</b>\n\n"
+            "<b>━━━━━━━━━━━━━━</b>\n\n"
+            "<b>🚀 Order Confirmed</b>\n\n"
+            f"<b>Your {type_label} order has been successfully placed and queued for delivery.</b>\n\n"
+            "<b>━━━━━━━━━━━━━━</b>\n\n"
+            f"<b>{type_icon} {type_label} : {quantity:,}</b>\n\n"
+            f"<b>🆔 Order ID : <code>{order_id}</code></b>\n\n"
+            "<b>━━━━━━━━━━━━━━</b>\n\n"
+            "<b>🔔 We'll notify you automatically when delivery is complete.</b>\n\n"
+            "<b>━━━━━━━━━━━━━━</b>\n\n"
+            "<b>⏳ Delivery times may vary depending on provider availability.</b>"
         )
-        await callback_query.message.edit_caption(text, parse_mode=ParseMode.HTML)
+        
+        from armada.utils.ui_labels import BTN_REFRESH, BTN_BACK, BTN_CLOSE
+        markup = InlineKeyboardMarkup([
+            [
+                InlineKeyboardButton(BTN_REFRESH, callback_data=f"orders:refresh:{order_id}:1"),
+                InlineKeyboardButton(BTN_BACK, callback_data="orders:list:1")
+            ],
+            [
+                InlineKeyboardButton(BTN_CLOSE, callback_data="close")
+            ]
+        ])
+        
+        await callback_query.message.edit_caption(text, parse_mode=ParseMode.HTML, reply_markup=markup)
         await callback_query.answer("Order successfully placed!")
 
         # Post to Proof log
