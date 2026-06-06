@@ -583,6 +583,9 @@ async def gift_targeted_confirm(client, callback_query):
         {"$inc": inc_query}
     )
 
+    from armada.database.system import increment_distributed_stats
+    await increment_distributed_stats(hearts_amount, eyes_amount)
+
     # Check and trigger tier upgrade on reaching withdrawal milestone
     from armada.database.referrals import check_and_trigger_tier_upgrade
     await check_and_trigger_tier_upgrade(client, recipient_id)
@@ -1131,6 +1134,9 @@ async def user_redeem_key_interceptor(client, message):
         {"$or": [{"user_id": user_id}, {"_id": user_id}]},
         {"$inc": inc_query}
     )
+
+    from armada.database.system import increment_distributed_stats
+    await increment_distributed_stats(hearts_reward, eyes_reward)
 
     # Check and trigger tier upgrade on reaching withdrawal milestone
     from armada.database.referrals import check_and_trigger_tier_upgrade

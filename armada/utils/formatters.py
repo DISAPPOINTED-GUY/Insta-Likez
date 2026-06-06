@@ -66,7 +66,7 @@ def format_total_bot_stats(data) -> str:
 		f"<b>👥 Users : {total_users:,}</b>\n"
 		f"<b>👥 Referrals : {total_referrals:,}</b>\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"<b>❤️ Withdrawals</b>\n\n"
+		"<b>❤️ Total Distributed</b>\n\n"
 		f"<b>❤️ Likes : {hearts_distributed:,}</b>\n"
 		f"<b>👀 Views : {eyes_distributed:,}</b>\n\n"
 		"━━━━━━━━━━━━━━\n\n"
