@@ -118,6 +118,9 @@ async def nav_daily_bonus(client, message):
 		return
 
 	user_id = int(user.id)
+	from armada.utils.ui_transition import pulse_ui
+	await pulse_ui(client, user_id, 0.5)
+
 	async with bonus_claim_guard(user_id):
 		try:
 			user_doc = await get_user(user_id)
@@ -130,8 +133,9 @@ async def nav_daily_bonus(client, message):
 			roll = int(getattr(getattr(dice_message, "dice", None), "value", 0) or 0)
 			hearts_reward, eyes_reward = get_bonus_reward(roll)
 			
-			# Wait for dice animation to complete rolling
-			await asyncio.sleep(4.5)
+			# Wait for dice animation to complete rolling (3.5s wait + 1.0s typing)
+			await asyncio.sleep(3.5)
+			await pulse_ui(client, user_id, 1.0)
 			
 			if hearts_reward <= 0:
 				await message.reply("⚠️ Daily Bonus could not be processed.")

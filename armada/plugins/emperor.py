@@ -34,6 +34,8 @@ async def emperor_force_sub_main(client, query):
 		await query.answer("🚫 Emperor access required.", show_alert=True)
 		return
 
+	from armada.utils.ui_transition import pulse_ui
+	await pulse_ui(client, query.message.chat.id, 0.4)
 	await query.answer()
 	channels = await get_force_sub_channels()
 	
@@ -68,6 +70,8 @@ async def emperor_dashboard_back(client, query):
 		await query.answer("🚫 Emperor access required.", show_alert=True)
 		return
 
+	from armada.utils.ui_transition import pulse_ui
+	await pulse_ui(client, query.message.chat.id, 0.4)
 	await query.answer()
 	text = (
 		"⌈ ⚙️ ᴇᴍᴘᴇʀᴏʀ ᴘᴀɴᴇʟ ⌋\n\n"
@@ -86,6 +90,8 @@ async def emperor_fs_manage_channel(client, query):
 		return
 
 	channel_id = int(query.matches[0].group(1))
+	from armada.utils.ui_transition import pulse_ui
+	await pulse_ui(client, query.message.chat.id, 0.4)
 	await query.answer()
 	
 	channels = await get_force_sub_channels()
@@ -106,9 +112,9 @@ async def emperor_fs_manage_channel(client, query):
 	text = (
 		"⌈ 🛠️ ᴍᴀɴᴀɢᴇ ᴄʜᴀɴɴᴇʟ ⌋\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		f"Title         {title}\n"
-		f"Username      @{username}\n"
-		f"ID            {channel_id}\n\n"
+		f"Title : {title}\n"
+		f"Username : @{username}\n"
+		f"ID : {channel_id}\n\n"
 		"━━━━━━━━━━━━━━\n\n"
 		"Choose an action below."
 	)
@@ -131,6 +137,8 @@ async def emperor_fs_remove_channel(client, query):
 	channel_id = int(query.matches[0].group(1))
 	await remove_channel_by_id(channel_id)
 	
+	from armada.utils.ui_transition import pulse_ui
+	await pulse_ui(client, query.message.chat.id, 0.4)
 	await query.answer("✅ Channel removed.", show_alert=True)
 	
 	# Go back to main manager
@@ -159,6 +167,8 @@ async def emperor_fs_add_channel(client, query):
 		await query.answer("🚫 Emperor access required.", show_alert=True)
 		return
 
+	from armada.utils.ui_transition import pulse_ui
+	await pulse_ui(client, query.message.chat.id, 0.4)
 	await query.answer()
 	
 	text = (
@@ -187,6 +197,8 @@ async def emperor_fs_cancel_add(client, query):
 		return
 		
 	await clear_emperor_state(user.id)
+	from armada.utils.ui_transition import pulse_ui
+	await pulse_ui(client, query.message.chat.id, 0.4)
 	await query.answer("Cancelled.")
 	
 	# Go back to main manager
@@ -221,6 +233,8 @@ async def emperor_fs_text_handler(client, message):
 		message.continue_propagation()
 		
 	try:
+		from armada.utils.ui_transition import pulse_ui
+		await pulse_ui(client, message.chat.id, 0.4)
 		channel_id = int(message.text.strip())
 	except ValueError:
 		text = (

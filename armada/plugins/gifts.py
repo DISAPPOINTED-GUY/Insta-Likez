@@ -50,6 +50,10 @@ async def emperor_gifts_menu(client, callback_query):
         await callback_query.answer("🚫 Emperor access required.", show_alert=True)
         return
 
+    from armada.utils.ui_transition import pulse_ui
+    await pulse_ui(client, callback_query.message.chat.id, 0.4)
+    await callback_query.answer()
+
     text = (
         "⌈ 🎁 ɢɪғᴛs ⌋\n\n"
         "━━━━━━━━━━━━━━\n\n"
@@ -118,6 +122,8 @@ async def gift_targeted_start(client, callback_query):
         await callback_query.answer("🚫 Emperor access required.", show_alert=True)
         return
 
+    from armada.utils.ui_transition import pulse_ui
+    await pulse_ui(client, callback_query.message.chat.id, 0.4)
     user_id = int(user.id)
     await async_user_state_collection.update_one(
         {"user_id": user_id},
@@ -152,6 +158,8 @@ async def gift_giveaway_start(client, callback_query):
         await callback_query.answer("🚫 Emperor access required.", show_alert=True)
         return
 
+    from armada.utils.ui_transition import pulse_ui
+    await pulse_ui(client, callback_query.message.chat.id, 0.4)
     user_id = int(user.id)
     await async_user_state_collection.update_one(
         {"user_id": user_id},
@@ -540,6 +548,8 @@ async def gift_targeted_confirm(client, callback_query):
         await callback_query.answer("🚫 Emperor access required.", show_alert=True)
         return
 
+    from armada.utils.ui_transition import pulse_ui
+    await pulse_ui(client, callback_query.message.chat.id, 0.4)
     user_id = int(user.id)
     state_doc = await async_user_state_collection.find_one({"user_id": user_id})
     if not state_doc or state_doc.get("mode") != "confirming_targeted_gift":
@@ -589,13 +599,13 @@ async def gift_targeted_confirm(client, callback_query):
     # Notify recipient
     notify_parts = []
     if hearts_amount > 0:
-        notify_parts.append(f"❤️ +{hearts_amount:,} Likes")
+        notify_parts.append(f"❤️ Likes : <b>+{hearts_amount:,}</b>")
     if eyes_amount > 0:
-        notify_parts.append(f"👀 +{eyes_amount:,} Views")
+        notify_parts.append(f"👀 Views : <b>+{eyes_amount:,}</b>")
 
     notify_text = (
         "⌈ 🎁 ʀᴇᴄᴇɪᴠᴇᴅ ⌋\n\n"
-        "<b>🎁 Reward Received</b>\n"
+        "<b>🎁 Reward Received</b>\n\n"
         + "\n".join(notify_parts)
     )
 
@@ -610,7 +620,7 @@ async def gift_targeted_confirm(client, callback_query):
     text = (
         "⌈ 🎁 ɢɪғᴛ sᴇɴᴛ ⌋\n\n"
         "<b>✅ Distribution Completed</b>\n"
-        f"Recipient: <code>{recipient_id}</code>"
+        f"Recipient : <code>{recipient_id}</code>"
     )
     await callback_query.message.edit_text(text, parse_mode=ParseMode.HTML)
     await callback_query.answer("Gift distributed successfully!")
@@ -627,6 +637,8 @@ async def gift_targeted_cancel(client, callback_query):
         await callback_query.answer("🚫 Emperor access required.", show_alert=True)
         return
 
+    from armada.utils.ui_transition import pulse_ui
+    await pulse_ui(client, callback_query.message.chat.id, 0.4)
     user_id = int(user.id)
     await async_user_state_collection.delete_one({"user_id": user_id})
     try:
@@ -647,6 +659,8 @@ async def gift_giveaway_asset_callback(client, callback_query):
         await callback_query.answer("🚫 Emperor access required.", show_alert=True)
         return
 
+    from armada.utils.ui_transition import pulse_ui
+    await pulse_ui(client, callback_query.message.chat.id, 0.4)
     user_id = int(user.id)
     state_doc = await async_user_state_collection.find_one({"user_id": user_id})
     if not state_doc or state_doc.get("mode") != "gifts_giveaway_asset_selection":
@@ -875,6 +889,8 @@ async def gift_giveaway_confirm(client, callback_query):
         await callback_query.answer("🚫 Emperor access required.", show_alert=True)
         return
 
+    from armada.utils.ui_transition import pulse_ui
+    await pulse_ui(client, callback_query.message.chat.id, 0.4)
     user_id = int(user.id)
     state_doc = await async_user_state_collection.find_one({"user_id": user_id})
     if not state_doc or state_doc.get("mode") != "confirming_giveaway":
@@ -942,6 +958,8 @@ async def gift_giveaway_cancel(client, callback_query):
         await callback_query.answer("🚫 Emperor access required.", show_alert=True)
         return
 
+    from armada.utils.ui_transition import pulse_ui
+    await pulse_ui(client, callback_query.message.chat.id, 0.4)
     user_id = int(user.id)
     await async_user_state_collection.delete_one({"user_id": user_id})
     try:
