@@ -29,13 +29,38 @@ async def verify_force_sub_callback(client, query) -> None:
 		return
 
 	user_id = int(user.id)
-	await add_user(user_id)
-	await update_last_active(user_id)
+	from pyrogram.enums import ChatAction, ParseMode
 
-	verified, reason, channel_id = await verify_force_sub_channels(client, user_id)
+	verifying_msg = None
+	try:
+		try:
+			await client.send_chat_action(user_id, ChatAction.TYPING)
+		except Exception:
+			pass
+		try:
+			verifying_msg = await client.send_message(user_id, "<i>Verifying...</i>", parse_mode=ParseMode.HTML)
+		except Exception:
+			pass
+
+		await add_user(
+			user_id,
+			first_name=getattr(user, "first_name", None),
+			last_name=getattr(user, "last_name", None),
+			username=getattr(user, "username", None)
+		)
+		await update_last_active(user_id)
+
+		verified, reason, channel_id = await verify_force_sub_channels(client, user_id)
+	finally:
+		if verifying_msg:
+			try:
+				await verifying_msg.delete()
+			except Exception:
+				pass
+
 	if not verified:
 		if reason == "MISSING_EVIDENCE":
-			alert = "Join-request evidence is missing. Request access to every required channel first."
+			alert = "Join-request evidence is missing., Please join the channels!"
 		else:
 			alert = "You still need to join all required channels."
 		logger.info("[FORCE_SUB] verification denied user=%s reason=%s channel=%s", user_id, reason, channel_id)
@@ -61,7 +86,6 @@ async def verify_force_sub_callback(client, query) -> None:
 
 	from armada.utils.keyboards import get_persistent_keyboard
 	from armada.utils.auth import is_emperor
-	from pyrogram.enums import ParseMode
 
 	await client.send_message(
 		user_id,

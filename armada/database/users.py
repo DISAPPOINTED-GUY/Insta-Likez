@@ -31,12 +31,28 @@ async def _ensure_users_index() -> None:
   _index_ready = True
 
 
-async def add_user(user_id: int) -> None:
+async def add_user(user_id: int, first_name: str | None = None, last_name: str | None = None, username: str | None = None) -> None:
   await _ensure_users_index()
   now = datetime.now(timezone.utc)
   user_id = int(user_id)
   existed_in_users = await users_collection.find_one({"$or": [{"user_id": user_id}, {"_id": user_id}]}, {"_id": 1})
   existed_in_active = await active_users_collection.find_one({"user_id": user_id}, {"_id": 1})
+  
+  set_fields = {
+    "last_active": now,
+    "account_status": "normal",
+    "blocked_at": None,
+    "blocked_reason": None,
+    "deleted_at": None,
+    "invalid_at": None,
+  }
+  if first_name is not None:
+    set_fields["first_name"] = first_name
+  if last_name is not None:
+    set_fields["last_name"] = last_name
+  if username is not None:
+    set_fields["username"] = username
+
   result = await users_collection.update_one(
     {"$or": [{"user_id": user_id}, {"_id": user_id}]},
     {
@@ -64,15 +80,11 @@ async def add_user(user_id: int) -> None:
         "eyes": 0,
         "welcome_bonus_claimed": False,
         "has_withdrawn": False,
+        "first_name": first_name,
+        "last_name": last_name,
+        "username": username,
       },
-      "$set": {
-        "last_active": now,
-        "account_status": "normal",
-        "blocked_at": None,
-        "blocked_reason": None,
-        "deleted_at": None,
-        "invalid_at": None,
-      },
+      "$set": set_fields,
     },
     upsert=True,
   )

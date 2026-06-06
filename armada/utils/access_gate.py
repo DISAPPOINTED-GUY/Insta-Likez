@@ -60,7 +60,13 @@ async def enforce_access(client, update) -> bool:
 		user_doc = await users_collection.find_one({"user_id": int(user_id)}, {"_id": 1})
 		user_exists = bool(user_doc)
 		if not user_exists:
-			await add_user(user_id)
+			user = getattr(update, "from_user", None)
+			await add_user(
+				user_id,
+				first_name=getattr(user, "first_name", None) if user else None,
+				last_name=getattr(user, "last_name", None) if user else None,
+				username=getattr(user, "username", None) if user else None
+			)
 
 		if await check_force_sub(client, user_id):
 			await clear_force_sub_prompt(user_id)

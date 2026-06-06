@@ -31,14 +31,16 @@ async def _ensure_user(client, message):
 		return None, False
 
 	user_id = int(user.id)
-	existing_user = await get_user(user_id)
-	if existing_user:
-		await update_last_active(user_id)
-		return existing_user, False
+	first_name = getattr(user, "first_name", None)
+	last_name = getattr(user, "last_name", None)
+	username = getattr(user, "username", None)
 
-	await add_user(user_id)
+	existing_user = await get_user(user_id)
+	is_new = (existing_user is None)
+
+	await add_user(user_id, first_name=first_name, last_name=last_name, username=username)
 	await update_last_active(user_id)
-	return await get_user(user_id), True
+	return await get_user(user_id), is_new
 
 
 async def _get_bot_username(client) -> str:

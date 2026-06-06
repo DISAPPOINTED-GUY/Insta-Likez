@@ -222,7 +222,7 @@ async def check_and_award_referral_milestones(client, referrer_id: int, total_re
 						"🚀 Keep inviting friends to unlock even bigger rewards."
 					)
 					import os
-					photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "succesfull_referral.png")
+					photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "milestone.jpg")
 					await safe_send_photo(
 						client,
 						referrer_id,
@@ -307,7 +307,7 @@ async def notify_referrer(
 		total_referrals,
 	)
 	import os
-	photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "succesfull_referral.png")
+	photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "referred.png")
 
 	await safe_send_photo(
 		client,
