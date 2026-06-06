@@ -584,22 +584,48 @@ async def send_proof_log(client, user, withdraw_type, quantity, link, order_id, 
     
     if target:
         try:
-            username_line = f"👤 @{user.username}" if user.username else f"👤 <a href='tg://user?id={user.id}'>{user.first_name}</a>"
-            type_line = "❤️ Likes" if withdraw_type == "likes" else "👀 Views"
+            from html import escape
+            
+            def _get_status_display(s: str) -> str:
+                s = str(s or "").strip()
+                if s == "Pending":
+                    return "🟡 Pending"
+                elif s in ("VerificationRequired", "Verification Required"):
+                    return "🟡 Verification Required"
+                elif s == "Processing":
+                    return "🔵 Processing"
+                elif s == "Completed":
+                    return "🟢 Completed"
+                elif s == "Failed":
+                    return "🔴 Failed"
+                else:
+                    return f"⚪ {s}" if s else "⚪ Unknown"
+
+            status_display = _get_status_display(status)
+            
+            full_name = f"{user.first_name} {user.last_name}".strip() if user.last_name else user.first_name
+            username_line = f"@{user.username}" if user.username else f"<a href='tg://user?id={user.id}'>{escape(full_name)}</a>"
+            
+            type_label = "Likes" if withdraw_type == "likes" else "Views"
+            type_icon = "❤️" if withdraw_type == "likes" else "👀"
+            type_line = f"{type_icon} {type_label} : <b>{quantity:,}</b>"
+            
             proof_text = (
                 "⌈ 📸 ᴏʀᴅᴇʀ ʟᴏɢ ⌋\n\n"
                 "━━━━━━━━━━━━━━\n\n"
+                "👤 <b>User</b>\n\n"
                 f"{username_line}\n\n"
                 "━━━━━━━━━━━━━━\n\n"
-                "<b>📦 Order Details</b>\n\n"
-                f"Type : {type_line}\n"
-                f"Quantity : <b>{quantity:,}</b>\n"
-                f"Link : <code>{link}</code>\n"
-                f"ID : <b>{order_id}</b>\n\n"
+                "📦 <b>Order Details</b>\n\n"
+                f"{type_line}\n\n"
+                f"🆔 Order ID : <code>{order_id}</code>\n\n"
+                f"📊 Status : <b>{status_display}</b>\n\n"
                 "━━━━━━━━━━━━━━\n\n"
-                "<b>📊 Status :</b> <b>{status}</b>\n\n"
+                "🔗 <b>Target Link</b>\n\n"
+                f"<code>{link}</code>\n\n"
                 "━━━━━━━━━━━━━━\n\n"
-                f"🕒 <code>{time_str}</code>"
+                "🕒 <b>Created</b>\n\n"
+                f"{time_str}"
             )
             await client.send_message(target, proof_text, parse_mode=ParseMode.HTML)
             logger.info("Proof log sent successfully to channel: %s", target)
