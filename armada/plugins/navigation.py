@@ -270,7 +270,7 @@ async def nav_withdraw(client, message):
 	await pulse_ui(client, message.chat.id)
 
 	import os
-	photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "balance.png")
+	photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "choose_order.png")
 
 	from armada.__init__ import WITHDRAWALS_ENABLED
 	if not WITHDRAWALS_ENABLED:

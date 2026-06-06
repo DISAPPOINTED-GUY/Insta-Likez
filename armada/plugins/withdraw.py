@@ -25,6 +25,7 @@ from armada.utils.message_safe import safe_reply_photo, safe_edit_message_media,
 _IMAGES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images")
 _PROCESSING_PHOTO = os.path.join(_IMAGES_DIR, "order_processing_created.png")
 _FAILED_PHOTO = os.path.join(_IMAGES_DIR, "order_failed+refunded.png")
+_SUCCESS_PHOTO = os.path.join(_IMAGES_DIR, "order_created.png")
 
 # URL Validation Regex
 URL_REGEX = re.compile(
@@ -515,7 +516,13 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
             ]
         ])
         
-        await callback_query.message.edit_caption(text, parse_mode=ParseMode.HTML, reply_markup=markup)
+        await safe_edit_message_media(
+            callback_query.message,
+            photo=_SUCCESS_PHOTO,
+            caption=text,
+            parse_mode=ParseMode.HTML,
+            reply_markup=markup
+        )
         await callback_query.answer("Order successfully placed!")
 
         # Post to Proof log

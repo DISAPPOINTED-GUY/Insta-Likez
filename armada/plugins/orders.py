@@ -268,7 +268,7 @@ async def orders_handler(client, message):
     text, markup = await _render_orders_page(user.id, page=1)
     
     import os
-    img_name = "orders.png" if total_orders == 0 else "choose_order.jpeg"
+    img_name = "orders.png" if total_orders == 0 else "choose_order.png"
     photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", img_name)
     await safe_reply_photo(message, photo_path, caption=text, reply_markup=markup)
 
@@ -288,7 +288,7 @@ async def orders_list_callback(client, callback_query):
     text, markup = await _render_orders_page(user.id, page=page)
     
     import os
-    img_name = "orders.png" if total_orders == 0 else "choose_order.jpeg"
+    img_name = "orders.png" if total_orders == 0 else "choose_order.png"
     photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", img_name)
     await safe_edit_message_media(callback_query.message, photo_path, caption=text, reply_markup=markup)
     await callback_query.answer()

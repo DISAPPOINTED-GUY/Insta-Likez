@@ -47,9 +47,62 @@ async def ensure_indexes() -> None:
 def get_referral_reward(user_doc: dict | None = None) -> tuple[int, int]:
 	user_doc = user_doc or {}
 	has_withdrawn = bool(user_doc.get("has_withdrawn", False) or user_doc.get("first_withdrawal_done", False))
-	if has_withdrawn:
+	withdrawal_milestone_hit = bool(user_doc.get("withdrawal_milestone_hit", False))
+	if has_withdrawn or withdrawal_milestone_hit:
 		return 15, 150
 	return 10, 100
+
+
+async def check_and_trigger_tier_upgrade(client, user_id: int, user_doc: dict | None = None) -> bool:
+	if not user_doc:
+		user_doc = await get_user(user_id)
+	if not user_doc:
+		return False
+
+	# If already hit or withdrawn, skip
+	if bool(user_doc.get("withdrawal_milestone_hit", False)) or bool(user_doc.get("has_withdrawn", False)) or bool(user_doc.get("first_withdrawal_done", False)):
+		return False
+
+	hearts = int(user_doc.get("hearts", 0) or 0)
+	eyes = int(user_doc.get("eyes", 0) or 0)
+
+	# Milestone requirements: 50 hearts or 500 eyes
+	if hearts >= 50 or eyes >= 500:
+		from armada.database.users import users_collection
+		await users_collection.update_one(
+			{"$or": [{"user_id": user_id}, {"_id": user_id}]},
+			{"$set": {"withdrawal_milestone_hit": True}}
+		)
+
+		# Notify the user
+		if client is not None:
+			try:
+				text = (
+					"<b>⌈ 🏅 ᴛɪᴇʀ ᴜᴘɢʀᴀᴅᴇ ⌋</b>\n\n"
+					"<b>━━━━━━━━━━━━━━</b>\n\n"
+					"🎉 <b>Congratulations!</b>\n\n"
+					"You have successfully reached the <b>Withdrawal Milestone</b>.\n\n"
+					"<b>━━━━━━━━━━━━━━</b>\n\n"
+					"🎁 <b>Tier 2 Referral Bonus Unlocked</b>\n\n"
+					"Your reward per successful referral has been upgraded:\n\n"
+					"❤️ Likes : <b>+15</b> (was +10)\n"
+					"👀 Views : <b>+150</b> (was +100)\n\n"
+					"<b>━━━━━━━━━━━━━━</b>\n\n"
+					"🚀 Keep sharing your link to earn even more!"
+				)
+				import os
+				photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "choose_order.png")
+				await safe_send_photo(
+					client,
+					user_id,
+					photo_path,
+					caption=text,
+					parse_mode=ParseMode.HTML
+				)
+			except Exception:
+				pass
+		return True
+	return False
 
 
 async def get_reward_for_user(user_id: int) -> tuple[int, int]:
@@ -414,6 +467,12 @@ async def finalize_pending_referral(referred_user_id: int, client=None) -> dict 
 			await check_and_award_referral_milestones(client, referrer_id, total_referrals)
 		except Exception:
 			logger.exception("Failed to check and award referral milestones for user %s", referrer_id)
+
+		# 5.2 Check and trigger tier upgrade on reaching withdrawal milestone
+		try:
+			await check_and_trigger_tier_upgrade(client, referrer_id, updated_referrer_doc)
+		except Exception:
+			logger.exception("Failed to check and trigger tier upgrade for user %s", referrer_id)
 
 	# 6. Welcome bonus for referred user (if not already claimed)
 	welcome_bonus_claimed = False

@@ -198,6 +198,10 @@ async def claim_daily_bonus(user_id: int, roll: int, client=None) -> dict | None
 		from armada.database.system import increment_distributed_stats
 		await increment_distributed_stats(hearts + streak_hearts, eyes + streak_eyes)
 
+		# Check and trigger tier upgrade on reaching withdrawal milestone
+		from armada.database.referrals import check_and_trigger_tier_upgrade
+		await check_and_trigger_tier_upgrade(client, user_id, claimed_user)
+
 		# 4. Trigger streak milestone notification if achieved
 		if streak_hearts > 0 and client is not None:
 			try:

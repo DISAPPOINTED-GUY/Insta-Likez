@@ -583,6 +583,10 @@ async def gift_targeted_confirm(client, callback_query):
         {"$inc": inc_query}
     )
 
+    # Check and trigger tier upgrade on reaching withdrawal milestone
+    from armada.database.referrals import check_and_trigger_tier_upgrade
+    await check_and_trigger_tier_upgrade(client, recipient_id)
+
     # Create audit record
     now = datetime.now(timezone.utc)
     log_doc = {
@@ -1127,6 +1131,10 @@ async def user_redeem_key_interceptor(client, message):
         {"$or": [{"user_id": user_id}, {"_id": user_id}]},
         {"$inc": inc_query}
     )
+
+    # Check and trigger tier upgrade on reaching withdrawal milestone
+    from armada.database.referrals import check_and_trigger_tier_upgrade
+    await check_and_trigger_tier_upgrade(client, user_id)
 
     # Log redemption audit record
     now = datetime.now(timezone.utc)
