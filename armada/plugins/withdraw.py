@@ -23,7 +23,7 @@ from armada.utils.formatters import _format_ist_datetime
 from armada.utils.message_safe import safe_reply_photo, safe_edit_message_media, safe_edit_caption, safe_send_photo
 
 _IMAGES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images")
-_PROCESSING_PHOTO = os.path.join(_IMAGES_DIR, "order_processing_created.png")
+_PROCESSING_PHOTO = os.path.join(_IMAGES_DIR, "choose_order.png")
 _FAILED_PHOTO = os.path.join(_IMAGES_DIR, "order_failed+refunded.png")
 _SUCCESS_PHOTO = os.path.join(_IMAGES_DIR, "order_created.png")
 
