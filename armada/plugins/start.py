@@ -138,8 +138,9 @@ async def start_command(client, message):
 		except Exception:
 			logger.exception("Failed to finalize pending referral referred=%s", user_id)
 	else:
-		# Suppress ReplyKeyboard until force sub is verified
-		await safe_reply_photo(message, photo_path, caption=main_text, reply_markup=ReplyKeyboardRemove())
+		# Show start welcome message with the proofs inline button first
+		await safe_reply_photo(message, photo_path, caption=main_text, reply_markup=markup)
+		# Then prompt force sub
 		await send_force_sub_prompt(client, message)
 
 

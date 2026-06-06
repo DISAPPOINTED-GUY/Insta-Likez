@@ -62,41 +62,7 @@ async def verify_force_sub_callback(client, query) -> None:
 	from armada.utils.keyboards import get_persistent_keyboard
 	from armada.utils.auth import is_emperor
 	from pyrogram.enums import ParseMode
-	from armada.utils.proofs import get_proof_channel_link
-	from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
-	url, button_text = await get_proof_channel_link()
-	main_text = (
-		"⌈ ⚡ ғʀᴇᴇ ɪɴsᴛᴀ ʟɪᴋᴇs & ᴠɪᴇᴡs ⌋\n\n"
-		"━━━━━━━━━━━━━━\n\n"
-		"<b>👋 Welcome to Insta-Likez.</b>\n\n"
-		"❤️ Earn Free Likes & Views for your Instagram account.\n\n"
-		"🎲 Complete daily activities and claim rewards.\n"
-		"👥 Invite friends and earn bonus Likes & Views.\n"
-		"🎁 Redeem giveaway keys and special rewards.\n\n"
-		"━━━━━━━━━━━━━━\n\n"
-		"<b>💸 Withdraw Likes & Views directly from your balance once eligible.</b>"
-	)
-	
-	markup = None
-	if url:
-		main_text += (
-			"\n\n━━━━━━━━━━━━━━\n\n"
-			"📸 Recent withdrawals and delivery confirmations are published in our proof channel."
-		)
-		markup = InlineKeyboardMarkup([[InlineKeyboardButton(button_text, url=url)]])
-
-	import os
-	photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "start_banner.png")
-
-	await safe_send_photo(
-		client,
-		user_id,
-		photo_path,
-		caption=main_text,
-		parse_mode=ParseMode.HTML,
-		reply_markup=markup
-	)
 	await client.send_message(
 		user_id,
 		"<b>🎯 Choose an option below.</b>",
