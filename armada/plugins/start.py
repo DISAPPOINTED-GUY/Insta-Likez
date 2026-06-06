@@ -102,7 +102,7 @@ async def start_command(client, message):
 	main_text = (
 		"⌈ ⚡ ғʀᴇᴇ ɪɴsᴛᴀ ʟɪᴋᴇs & ᴠɪᴇᴡs ⌋\n\n"
 		"━━━━━━━━━━━━━━\n\n"
-		"<b>👋 Welcome to Insta-Likez.</b>\n\n"
+		"<b>👋 Welcome,</b>\n\n"
 		"❤️ Earn Free Likes & Views for your Instagram account.\n\n"
 		"🎲 Complete daily activities and claim rewards.\n"
 		"👥 Invite friends and earn bonus Likes & Views.\n"
