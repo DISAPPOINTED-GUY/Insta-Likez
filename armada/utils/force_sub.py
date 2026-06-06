@@ -449,10 +449,10 @@ async def send_force_sub_prompt(client, update, channels: list | None = None, te
 
 		if text is None:
 			text_parts = [
-				"⌈ 📲 ᴊᴏɪɴ ʀᴇǫᴜɪʀᴇᴅ ⌋\n\n",
-				"<b>🚀 One Last Step</b>\n",
-				"Join our channels to start earning Likes and Views."
-			]
+    "⌈ 📲 ᴊᴏɪɴ ʀᴇǫᴜɪʀᴇᴅ ⌋\n\n",
+    "<b>🎁 Your Rewards Are Waiting</b>\n",
+    "Join the channels below and tap <b>✅ Verify</b> to unlock Free Likes and Views"
+]
 			if missing_lines:
 				text_parts.append(f"\n\n{missing_lines}")
 			text_parts.append(
