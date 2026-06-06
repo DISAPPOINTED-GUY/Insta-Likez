@@ -46,44 +46,52 @@ async def add_user(user_id: int, first_name: str | None = None, last_name: str |
     "deleted_at": None,
     "invalid_at": None,
   }
+  
+  on_insert_fields = {
+    "_id": user_id,
+    "user_id": user_id,
+    "first_seen": now,
+    "joined_at": now,
+    "likes": 0,
+    "balance": 0,
+    "referrals": 0,
+    "total_referrals": 0,
+    "withdrawals": 0,
+    "referred_by": None,
+    "pending_referrer": None,
+    "referral_rewarded": False,
+    "referral_rewarded_at": None,
+    "force_sub_verified": False,
+    "force_sub_verified_at": None,
+    "first_withdrawal_done": False,
+    "last_bonus": None,
+    "last_bonus_claim": None,
+    "total_bonus_claims": 0,
+    "hearts": 0,
+    "eyes": 0,
+    "welcome_bonus_claimed": False,
+    "has_withdrawn": False,
+  }
+
   if first_name is not None:
     set_fields["first_name"] = first_name
+  else:
+    on_insert_fields["first_name"] = None
+
   if last_name is not None:
     set_fields["last_name"] = last_name
+  else:
+    on_insert_fields["last_name"] = None
+
   if username is not None:
     set_fields["username"] = username
+  else:
+    on_insert_fields["username"] = None
 
   result = await users_collection.update_one(
     {"$or": [{"user_id": user_id}, {"_id": user_id}]},
     {
-      "$setOnInsert": {
-        "_id": user_id,
-        "user_id": user_id,
-        "first_seen": now,
-        "joined_at": now,
-        "likes": 0,
-        "balance": 0,
-        "referrals": 0,
-        "total_referrals": 0,
-        "withdrawals": 0,
-        "referred_by": None,
-        "pending_referrer": None,
-        "referral_rewarded": False,
-        "referral_rewarded_at": None,
-        "force_sub_verified": False,
-        "force_sub_verified_at": None,
-        "first_withdrawal_done": False,
-        "last_bonus": None,
-        "last_bonus_claim": None,
-        "total_bonus_claims": 0,
-        "hearts": 0,
-        "eyes": 0,
-        "welcome_bonus_claimed": False,
-        "has_withdrawn": False,
-        "first_name": first_name,
-        "last_name": last_name,
-        "username": username,
-      },
+      "$setOnInsert": on_insert_fields,
       "$set": set_fields,
     },
     upsert=True,
