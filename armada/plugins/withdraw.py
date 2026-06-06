@@ -188,12 +188,34 @@ async def withdraw_state_handler(client, message):
     elif mode == "awaiting_withdraw_quantity":
         await handle_withdraw_quantity(client, message, state_doc)
 
+async def handle_withdraw_invalid_attempt(client, message, state_doc) -> bool:
+    user_id = state_doc["user_id"]
+    attempts = state_doc.get("invalid_attempts", 0) + 1
+    if attempts > 3:
+        await async_user_state_collection.delete_one({"user_id": user_id})
+        text = (
+            "⌈ 🚫 ᴛᴏᴏ ᴍᴀɴʏ ᴀᴛᴛᴇᴍᴘᴛs ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            "You have entered an invalid input more than 3 times.\n"
+            "Please try again using the <b>Withdraw</b> button."
+        )
+        await safe_reply_photo(message, _FAILED_PHOTO, caption=text, parse_mode=ParseMode.HTML)
+        return True
+    else:
+        await async_user_state_collection.update_one(
+            {"user_id": user_id},
+            {"$set": {"invalid_attempts": attempts, "updated_at": datetime.now(timezone.utc)}}
+        )
+        return False
+
 # ── Wizard Step 2: Handle Link ────────────────────────────────────────────────
 async def handle_withdraw_link(client, message, state_doc):
     user_id = state_doc["user_id"]
     link = message.text.strip()
 
     if not is_valid_url(link):
+        if await handle_withdraw_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ʟɪɴᴋ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
@@ -242,6 +264,8 @@ async def handle_withdraw_quantity(client, message, state_doc):
     raw_qty = message.text.strip()
 
     if not raw_qty.isdigit():
+        if await handle_withdraw_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
@@ -252,6 +276,8 @@ async def handle_withdraw_quantity(client, message, state_doc):
 
     quantity = int(raw_qty)
     if quantity <= 0:
+        if await handle_withdraw_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
@@ -265,6 +291,8 @@ async def handle_withdraw_quantity(client, message, state_doc):
     balance = int((user_doc or {}).get(balance_key, 0) or 0)
 
     if quantity > balance:
+        if await handle_withdraw_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ɪɴsᴜғғɪᴄɪᴇɴᴛ ʙᴀʟᴀɴᴄᴇ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
@@ -287,6 +315,8 @@ async def handle_withdraw_quantity(client, message, state_doc):
     min_allowed = max(tier_min, smm_min)
 
     if quantity < min_allowed:
+        if await handle_withdraw_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
@@ -296,6 +326,8 @@ async def handle_withdraw_quantity(client, message, state_doc):
         return
 
     if quantity > smm_max:
+        if await handle_withdraw_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"

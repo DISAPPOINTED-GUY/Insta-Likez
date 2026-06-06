@@ -246,27 +246,54 @@ async def emperor_gift_wizard_handler(client, message):
     elif mode == "gifts_giveaway_eyes_amount":
         await handle_giveaway_eyes_amount(client, message, state_doc)
 
+async def handle_gift_invalid_attempt(client, message, state_doc) -> bool:
+    user_id = state_doc["user_id"]
+    attempts = state_doc.get("invalid_attempts", 0) + 1
+    if attempts > 3:
+        await async_user_state_collection.delete_one({"user_id": user_id})
+        text = (
+            "⌈ 🚫 ᴛᴏᴏ ᴍᴀɴʏ ᴀᴛᴛᴇᴍᴘᴛs ⌋\n\n"
+            "━━━━━━━━━━━━━━\n\n"
+            "You have entered an invalid parameter more than 3 times.\n"
+            "Please try again using the <b>/gift</b> command or Emperor Panel."
+        )
+        await message.reply(text, parse_mode=ParseMode.HTML)
+        return True
+    else:
+        await async_user_state_collection.update_one(
+            {"user_id": user_id},
+            {"$set": {"invalid_attempts": attempts, "updated_at": datetime.now(timezone.utc)}}
+        )
+        return False
+
 # ── Targeted Distribution: Recipient ID ──────────────────────────────────────
 async def handle_targeted_recipient(client, message, state_doc):
+    import re
     user_id = state_doc["user_id"]
     raw_id = message.text.strip()
 
-    if not raw_id.isdigit():
-        text = (
-            "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
-            "━━━━━━━━━━━━━━\n\n"
-            "Recipient User ID must be numeric."
-        )
-        await message.reply(text, parse_mode=ParseMode.HTML)
-        return
+    recipient_doc = None
+    recipient_id = None
 
-    recipient_id = int(raw_id)
-    recipient_doc = await get_user(recipient_id)
+    if raw_id.isdigit():
+        recipient_id = int(raw_id)
+        recipient_doc = await get_user(recipient_id)
+    else:
+        username_clean = raw_id.lstrip("@").strip()
+        if username_clean:
+            recipient_doc = await users_collection.find_one({
+                "username": {"$regex": f"^{re.escape(username_clean)}$", "$options": "i"}
+            })
+            if recipient_doc:
+                recipient_id = recipient_doc.get("user_id")
+
     if not recipient_doc:
+        if await handle_gift_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ɴᴏᴛ ғᴏᴜɴᴅ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
-            "Recipient not found in database. Please enter a valid registered User ID."
+            "Recipient not found in database. Please enter a valid registered User ID or Username."
         )
         await message.reply(text, parse_mode=ParseMode.HTML)
         return
@@ -372,6 +399,8 @@ async def handle_targeted_amount(client, message, state_doc):
     raw_amount = message.text.strip()
 
     if not raw_amount.isdigit():
+        if await handle_gift_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
@@ -382,6 +411,8 @@ async def handle_targeted_amount(client, message, state_doc):
 
     amount = int(raw_amount)
     if amount <= 0:
+        if await handle_gift_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
@@ -392,6 +423,8 @@ async def handle_targeted_amount(client, message, state_doc):
 
     cap = MAX_GIVEAWAY_HEARTS if asset == "likes" else MAX_GIVEAWAY_EYES
     if amount > cap:
+        if await handle_gift_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
@@ -421,6 +454,8 @@ async def handle_targeted_hearts_amount(client, message, state_doc):
     raw_amount = message.text.strip()
 
     if not raw_amount.isdigit():
+        if await handle_gift_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
@@ -431,6 +466,8 @@ async def handle_targeted_hearts_amount(client, message, state_doc):
 
     amount = int(raw_amount)
     if amount <= 0:
+        if await handle_gift_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
@@ -440,6 +477,8 @@ async def handle_targeted_hearts_amount(client, message, state_doc):
         return
 
     if amount > MAX_GIVEAWAY_HEARTS:
+        if await handle_gift_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
@@ -474,6 +513,8 @@ async def handle_targeted_eyes_amount(client, message, state_doc):
     raw_amount = message.text.strip()
 
     if not raw_amount.isdigit():
+        if await handle_gift_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
@@ -484,6 +525,8 @@ async def handle_targeted_eyes_amount(client, message, state_doc):
 
     amount = int(raw_amount)
     if amount <= 0:
+        if await handle_gift_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
@@ -493,6 +536,8 @@ async def handle_targeted_eyes_amount(client, message, state_doc):
         return
 
     if amount > MAX_GIVEAWAY_EYES:
+        if await handle_gift_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
@@ -722,6 +767,8 @@ async def handle_giveaway_amount(client, message, state_doc):
     raw_amount = message.text.strip()
 
     if not raw_amount.isdigit():
+        if await handle_gift_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
@@ -732,6 +779,8 @@ async def handle_giveaway_amount(client, message, state_doc):
 
     amount = int(raw_amount)
     if amount <= 0:
+        if await handle_gift_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
@@ -742,6 +791,8 @@ async def handle_giveaway_amount(client, message, state_doc):
 
     cap = MAX_GIVEAWAY_HEARTS if asset == "likes" else MAX_GIVEAWAY_EYES
     if amount > cap:
+        if await handle_gift_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
@@ -771,6 +822,8 @@ async def handle_giveaway_hearts_amount(client, message, state_doc):
     raw_amount = message.text.strip()
 
     if not raw_amount.isdigit():
+        if await handle_gift_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
@@ -781,6 +834,8 @@ async def handle_giveaway_hearts_amount(client, message, state_doc):
 
     amount = int(raw_amount)
     if amount <= 0:
+        if await handle_gift_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
@@ -790,6 +845,8 @@ async def handle_giveaway_hearts_amount(client, message, state_doc):
         return
 
     if amount > MAX_GIVEAWAY_HEARTS:
+        if await handle_gift_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
@@ -823,6 +880,8 @@ async def handle_giveaway_eyes_amount(client, message, state_doc):
     raw_amount = message.text.strip()
 
     if not raw_amount.isdigit():
+        if await handle_gift_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
@@ -833,6 +892,8 @@ async def handle_giveaway_eyes_amount(client, message, state_doc):
 
     amount = int(raw_amount)
     if amount <= 0:
+        if await handle_gift_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
@@ -842,6 +903,8 @@ async def handle_giveaway_eyes_amount(client, message, state_doc):
         return
 
     if amount > MAX_GIVEAWAY_EYES:
+        if await handle_gift_invalid_attempt(client, message, state_doc):
+            return
         text = (
             "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"

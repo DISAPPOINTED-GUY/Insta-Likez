@@ -96,8 +96,7 @@ async def stats_normal_refresh_callback(client, callback_query):
         caption=format_total_bot_stats(total_stats),
         reply_markup=InlineKeyboardMarkup(
             [
-                [InlineKeyboardButton(BTN_REFRESH, callback_data="stats:total")],
-                [InlineKeyboardButton("⌈ 🧹 ᴄʟᴇᴀɴᴜᴘ ⌋", callback_data="stats:users")],
+                [InlineKeyboardButton(BTN_REFRESH, callback_data="stats")],
                 [InlineKeyboardButton(BTN_CLOSE, callback_data="close")],
             ]
         ),

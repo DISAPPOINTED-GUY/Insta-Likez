@@ -74,7 +74,7 @@ def build_bonus_cooldown_message(remaining_seconds: int, streak: int) -> str:
 	return (
 		"<b>⌈ 🎲 ᴅᴀɪʟʏ ʙᴏɴᴜs ⌋</b>\n\n"
 		"<b>━━━━━━━━━━━━━━</b>\n\n"
-		f"<b>You have already claimed your Daily Bonus❗\n\n Come Back In:</b> <code>{formatted_remaining}</code> <b> for another bonus🚩</b>\n\n"
+		f"<b>You have already claimed your Daily Bonus❗\n\nCome Back In:</b> <code>{formatted_remaining}</code> <b> for another Bonus 🎁 </b>\n\n"
 		"<b>━━━━━━━━━━━━━━</b>\n\n"
 		f"🔥 Current Streak : <b>{streak} Days</b>"
 	)

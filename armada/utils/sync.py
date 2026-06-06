@@ -98,8 +98,44 @@ async def check_active_orders(bot):
     if not active_orders:
         return
 
+    now = datetime.now(timezone.utc)
+    to_exclude = set()
+    for order in active_orders:
+        created_at = order.get("created_at")
+        if not created_at:
+            continue
+        if created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=timezone.utc)
+        
+        age_seconds = (now - created_at).total_seconds()
+        if age_seconds > 28800: # 8 hours
+            order_type = order.get("type", "")
+            quantity = int(order.get("quantity", 0) or 0)
+            is_large = False
+            if order_type == "likes" and quantity >= 200:
+                is_large = True
+            elif order_type == "views" and quantity >= 2500:
+                is_large = True
+            
+            if not is_large:
+                oid = order.get("order_id")
+                logger.info("Order %s has been syncing for >8 hours and is not large. Marking as Failed.", oid)
+                await orders_collection.update_one(
+                    {"order_id": oid},
+                    {
+                        "$set": {
+                            "status": "Failed",
+                            "updated_at": now,
+                        },
+                        "$push": {
+                            "status_history": {"status": "Failed", "time": now, "reason": "Sync timeout (>8 hours)"}
+                        }
+                    }
+                )
+                to_exclude.add(oid)
+
     # Only poll order IDs that are valid digits (meaning they have been placed on SMM panel)
-    valid_orders = [o for o in active_orders if str(o.get("order_id", "")).isdigit()]
+    valid_orders = [o for o in active_orders if str(o.get("order_id", "")).isdigit() and o.get("order_id") not in to_exclude]
     if not valid_orders:
         return
 
