@@ -235,6 +235,43 @@ async def stats_panel_callback(client, callback_query):
     total_hearts_balance = res_liability[0]["total_hearts"] if res_liability else 0
     total_eyes_balance = res_liability[0]["total_eyes"] if res_liability else 0
 
+    # Calculate Total Quantities Withdrawn (non-failed orders)
+    cursor_likes = orders_collection.aggregate([
+        {"$match": {
+            "$and": [
+                {"$or": [
+                    {"asset": {"$regex": "like|heart", "$options": "i"}},
+                    {"type": {"$regex": "like|heart", "$options": "i"}}
+                ]},
+                {"status": {"$nin": ["Failed", "Canceled", "Cancelled"]}}
+            ]
+        }},
+        {"$group": {
+            "_id": None,
+            "total": {"$sum": "$quantity"}
+        }}
+    ])
+    res_likes = await cursor_likes.to_list(1)
+    total_likes_withdrawn = res_likes[0]["total"] if res_likes else 0
+
+    cursor_views = orders_collection.aggregate([
+        {"$match": {
+            "$and": [
+                {"$or": [
+                    {"asset": {"$regex": "view|eye", "$options": "i"}},
+                    {"type": {"$regex": "view|eye", "$options": "i"}}
+                ]},
+                {"status": {"$nin": ["Failed", "Canceled", "Cancelled"]}}
+            ]
+        }},
+        {"$group": {
+            "_id": None,
+            "total": {"$sum": "$quantity"}
+        }}
+    ])
+    res_views = await cursor_views.to_list(1)
+    total_views_withdrawn = res_views[0]["total"] if res_views else 0
+
     # 4. Count Local MongoDB Orders by Status
     pending = await orders_collection.count_documents({"status": {"$in": ["Pending", "VerificationRequired"]}})
     processing = await orders_collection.count_documents({"status": {"$in": ["Processing", "Partial"]}})
@@ -302,6 +339,8 @@ async def stats_panel_callback(client, callback_query):
         f"🔵 Processing : <b>{processing:,}</b>\n"
         f"🟡 Pending : <b>{pending:,}</b>\n"
         f"🔴 Failed : <b>{failed:,}</b>\n\n"
+        f"❤️ Total Likes Withdrawn : <b>{total_likes_withdrawn:,}</b>\n"
+        f"👀 Total Views Withdrawn : <b>{total_views_withdrawn:,}</b>\n\n"
         "━━━━━━━━━━━━━━\n\n"
     )
 

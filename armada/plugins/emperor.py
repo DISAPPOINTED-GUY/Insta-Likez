@@ -220,6 +220,91 @@ async def emperor_fs_cancel_add(client, query):
 	await query.message.edit_text(text, reply_markup=InlineKeyboardMarkup(buttons))
 
 
+@bot.on_callback_query(filters.regex(r"^emperor:orders$"))
+async def emperor_orders_menu(client, query):
+	user = getattr(query, "from_user", None)
+	if not user or not await is_emperor(user.id):
+		await query.answer("🚫 Emperor access required.", show_alert=True)
+		return
+
+	from armada.utils.ui_transition import pulse_ui
+	await pulse_ui(client, query.message.chat.id, 0.4)
+	await query.answer()
+	await clear_emperor_state(user.id)
+
+	text = (
+		"⌈ 📦 ᴏʀᴅᴇʀs ᴍᴀɴᴀɢᴇʀ ⌋\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"Select the category of withdrawals to view."
+	)
+
+	markup = InlineKeyboardMarkup([
+		[
+			InlineKeyboardButton("⌈ 👤 ᴘᴇʀsᴏɴᴀʟ ⌋", callback_data="emperor:orders:personal"),
+			InlineKeyboardButton("⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋", callback_data="emperor:orders:targeted")
+		],
+		[
+			InlineKeyboardButton("⌈ 🔙 ʙᴀᴄᴋ ⌋", callback_data="emperor:dashboard")
+		]
+	])
+
+	if getattr(query.message, "photo", None) is not None:
+		try:
+			await query.message.delete()
+		except Exception:
+			pass
+		await client.send_message(user.id, text, reply_markup=markup, parse_mode=ParseMode.HTML)
+	else:
+		await query.message.edit_text(text, reply_markup=markup, parse_mode=ParseMode.HTML)
+
+
+@bot.on_callback_query(filters.regex(r"^emperor:orders:personal$"))
+async def emperor_orders_personal(client, query):
+	user = getattr(query, "from_user", None)
+	if not user or not await is_emperor(user.id):
+		await query.answer("🚫 Emperor access required.", show_alert=True)
+		return
+
+	from armada.utils.ui_transition import pulse_ui
+	await pulse_ui(client, query.message.chat.id, 0.4)
+	await query.answer()
+
+	from armada.plugins.orders import _render_orders_page
+	text, markup = await _render_orders_page(user.id, page=1, target_user_id=user.id, is_emperor_context=True)
+	
+	import os
+	photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "choose_order.png")
+	
+	try:
+		await query.message.delete()
+	except Exception:
+		pass
+
+	from armada.utils.message_safe import safe_send_photo
+	await safe_send_photo(client, user.id, photo_path, caption=text, reply_markup=markup, parse_mode=ParseMode.HTML)
+
+
+@bot.on_callback_query(filters.regex(r"^emperor:orders:targeted$"))
+async def emperor_orders_targeted(client, query):
+	user = getattr(query, "from_user", None)
+	if not user or not await is_emperor(user.id):
+		await query.answer("🚫 Emperor access required.", show_alert=True)
+		return
+
+	from armada.utils.ui_transition import pulse_ui
+	await pulse_ui(client, query.message.chat.id, 0.4)
+	await query.answer()
+
+	await store_emperor_state(user.id, "awaiting_orders_target_username", query.message.chat.id, query.message.id)
+
+	text = (
+		"⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ᴏʀᴅᴇʀs ⌋\n\n"
+		"━━━━━━━━━━━━━━\n\n"
+		"Please enter the target Username or User ID to view their order history."
+	)
+	await query.message.edit_text(text, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("⌈ ❌ ᴄᴀɴᴄᴇʟ ⌋", callback_data="emperor:orders")]]), parse_mode=ParseMode.HTML)
+
+
 @bot.on_message(filters.private & filters.text & ~filters.command(["start", "dashboard"]))
 async def emperor_fs_text_handler(client, message):
 	user = getattr(message, "from_user", None)
@@ -229,81 +314,118 @@ async def emperor_fs_text_handler(client, message):
 	state = await get_emperor_state(user.id)
 	command = state.get("emperor_state")
 	
-	if command != "add_channel":
-		message.continue_propagation()
-		
-	try:
-		from armada.utils.ui_transition import pulse_ui
-		await pulse_ui(client, message.chat.id, 0.4)
-		channel_id = int(message.text.strip())
-	except ValueError:
-		text = (
-			"⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
-			"━━━━━━━━━━━━━━\n\n"
-			"Invalid Channel ID. Please provide a valid numeric ID."
-		)
-		await message.reply(text, parse_mode=ParseMode.HTML)
-		return
-		
-	# Try to get channel info to verify bot is admin
-	try:
-		chat = await client.get_chat(channel_id)
-		title = chat.title
-		username = chat.username
-		
-		# Ensure bot is admin
-		bot_member = await chat.get_member("me")
-		if bot_member.status.value not in {"administrator", "creator"}:
+	if command == "add_channel":
+		try:
+			from armada.utils.ui_transition import pulse_ui
+			await pulse_ui(client, message.chat.id, 0.4)
+			channel_id = int(message.text.strip())
+		except ValueError:
 			text = (
-				"⌈ 🚫 ᴀᴄᴄᴇss ᴅᴇɴɪᴇ─ ⌋\n\n"
+				"⌈ 🚫 ɪɴᴠᴀʟɪᴅ ɪɴᴘᴜᴛ ⌋\n\n"
 				"━━━━━━━━━━━━━━\n\n"
-				"Bot is not an admin in that channel."
+				"Invalid Channel ID. Please provide a valid numeric ID."
 			)
 			await message.reply(text, parse_mode=ParseMode.HTML)
 			return
 			
-	except Exception as e:
+		try:
+			chat = await client.get_chat(channel_id)
+			title = chat.title
+			username = chat.username
+			
+			bot_member = await chat.get_member("me")
+			if bot_member.status.value not in {"administrator", "creator"}:
+				text = (
+					"⌈ 🚫 ᴀᴄᴄᴇss ᴅᴇɴɪᴇᴅ ⌋\n\n"
+					"━━━━━━━━━━━━━━\n\n"
+					"Bot is not an admin in that channel."
+				)
+				await message.reply(text, parse_mode=ParseMode.HTML)
+				return
+				
+		except Exception as e:
+			text = (
+				"⌈ 🚫 ᴠᴇʀɪғɪᴄᴀᴛɪᴏɴ ғᴀɪʟᴇᴅ ⌋\n\n"
+				"━━━━━━━━━━━━━━\n\n"
+				f"Could not verify channel: {e}\n\n"
+				"Make sure the bot is an admin."
+			)
+			await message.reply(text, parse_mode=ParseMode.HTML)
+			return
+			
+		from armada.database.forcesub_channels import add_or_update_channel
+		await add_or_update_channel(channel_id, title=title, username=username)
+		await clear_emperor_state(user.id)
+		
 		text = (
-			"⌈ 🚫 ᴠᴇʀɪғɪᴄᴀᴛɪᴏɴ ғᴀɪʟᴇᴅ ⌋\n\n"
+			"⌈ ✅ ᴄᴏᴍᴘʟᴇᴛᴇ ⌋\n\n"
 			"━━━━━━━━━━━━━━\n\n"
-			f"Could not verify channel: {e}\n\n"
-			"Make sure the bot is an admin."
+			f"Channel **{title}** added successfully."
 		)
 		await message.reply(text, parse_mode=ParseMode.HTML)
-		return
 		
-	from armada.database.forcesub_channels import add_or_update_channel
-	await add_or_update_channel(channel_id, title=title, username=username)
-	await clear_emperor_state(user.id)
-	
-	text = (
-		"⌈ ✅ ᴄᴏᴍᴘʟᴇᴛᴇ ⌋\n\n"
-		"━━━━━━━━━━━━━━\n\n"
-		f"Channel **{title}** added successfully."
-	)
-	await message.reply(text, parse_mode=ParseMode.HTML)
-	
-	# Update the original message if possible
-	chat_id = state.get("emperor_chat_id")
-	message_id = state.get("emperor_message_id")
-	
-	if chat_id and message_id:
+		chat_id = state.get("emperor_chat_id")
+		message_id = state.get("emperor_message_id")
+		
+		if chat_id and message_id:
+			try:
+				channels = await get_force_sub_channels()
+				text = (
+					"⌈ 🛡️ ꜰᴏʀᴄᴇ ꜱᴜʙ ᴍᴀɴᴀɢᴇʀ ⌋\n\n"
+					"━━━━━━━━━━━━━━\n\n"
+					"Manage required channels for force subscription.\n\n"
+					"━━━━━━━━━━━━━━\n\n"
+					f"Total channels: {len(channels)}"
+				)
+				if any(c.get("source") == "env" for c in channels):
+					text += "\n\n⚠️ Using Environment Fallback Channels"
+				markup = build_channel_keyboard(channels, "emperor:fs_manage")
+				buttons = list(markup.inline_keyboard)
+				buttons.insert(-1, [InlineKeyboardButton("⌈ ➕ ᴀᴅᴅ ᴄʜᴀɴɴᴇʟ ⌋", callback_data="emperor:fs_add")])
+				buttons.insert(-1, [InlineKeyboardButton("⌈ 🔙 ʙᴀᴄᴋ ⌋", callback_data="emperor:dashboard")])
+				
+				await client.edit_message_text(chat_id, message_id, text, reply_markup=InlineKeyboardMarkup(buttons))
+			except Exception:
+				pass
+
+	elif command == "awaiting_orders_target_username":
 		try:
-			channels = await get_force_sub_channels()
-			text = (
-				"⌈ 🛡️ ꜰᴏʀᴄᴇ ꜱᴜʙ ᴍᴀɴᴀɢᴇʀ ⌋\n\n"
-				"━━━━━━━━━━━━━━\n\n"
-				"Manage required channels for force subscription.\n\n"
-				"━━━━━━━━━━━━━━\n\n"
-				f"Total channels: {len(channels)}"
-			)
-			if any(c.get("source") == "env" for c in channels):
-				text += "\n\n⚠️ Using Environment Fallback Channels"
-			markup = build_channel_keyboard(channels, "emperor:fs_manage")
-			buttons = list(markup.inline_keyboard)
-			buttons.insert(-1, [InlineKeyboardButton("⌈ ➕ ᴀᴅᴅ ᴄʜᴀɴɴᴇʟ ⌋", callback_data="emperor:fs_add")])
-			buttons.insert(-1, [InlineKeyboardButton("⌈ 🔙 ʙᴀᴄᴋ ⌋", callback_data="emperor:dashboard")])
-			
-			await client.edit_message_text(chat_id, message_id, text, reply_markup=InlineKeyboardMarkup(buttons))
+			from armada.utils.ui_transition import pulse_ui
+			await pulse_ui(client, message.chat.id, 0.4)
 		except Exception:
 			pass
+
+		raw_username = message.text.strip().lstrip("@")
+		
+		from armada.database.users import users_collection
+		import re
+		recipient_doc = await users_collection.find_one({
+			"username": {"$regex": f"^{re.escape(raw_username)}$", "$options": "i"}
+		})
+		
+		if not recipient_doc and raw_username.isdigit():
+			from armada.database.users import get_user
+			recipient_doc = await get_user(int(raw_username))
+
+		if not recipient_doc:
+			text = (
+				"⌈ 🚫 ɴᴏᴛ ғᴏᴜɴᴅ ⌋\n\n"
+				"━━━━━━━━━━━━━━\n\n"
+				"User not found in database. Please enter a valid registered Username or User ID."
+			)
+			await message.reply(text, parse_mode=ParseMode.HTML)
+			return
+
+		target_user_id = recipient_doc["user_id"]
+		await clear_emperor_state(user.id)
+
+		from armada.plugins.orders import _render_orders_page
+		text, markup = await _render_orders_page(user.id, page=1, target_user_id=target_user_id, is_emperor_context=True)
+		
+		import os
+		photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "choose_order.png")
+		from armada.utils.message_safe import safe_reply_photo
+		await safe_reply_photo(message, photo_path, caption=text, reply_markup=markup)
+
+	else:
+		message.continue_propagation()

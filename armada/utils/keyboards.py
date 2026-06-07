@@ -34,6 +34,7 @@ def get_emperor_dashboard_keyboard() -> InlineKeyboardMarkup:
 			[InlineKeyboardButton("⌈ 🛡️ ғᴏʀᴄᴇ sᴜʙ ᴍᴀɴᴀɢᴇʀ ⌋", callback_data="emperor:force_sub_main")],
 			[InlineKeyboardButton("⌈ 📢 ʙʀᴏᴀᴅᴄᴀsᴛ ⌋", callback_data="emperor:broadcast")],
 			[InlineKeyboardButton("⌈ 🎁 ɢɪғᴛs ⌋", callback_data="emperor:gifts")],
+			[InlineKeyboardButton("⌈ 📦 ᴏʀᴅᴇʀs ⌋", callback_data="emperor:orders")],
 			[InlineKeyboardButton("⌈ ❌ ᴄʟᴏsᴇ ⌋", callback_data="close")],
 		]
 	)

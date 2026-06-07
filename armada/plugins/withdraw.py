@@ -40,6 +40,15 @@ URL_REGEX = re.compile(
 def is_valid_url(url: str) -> bool:
     return bool(URL_REGEX.match(url))
 
+
+def round_to_nearest_50(q: int) -> int:
+    remainder = q % 50
+    base = (q // 50) * 50
+    if remainder >= 26:
+        return base + 50
+    else:
+        return base
+
 # Service limit cache variables
 _services_cache = None
 _services_cache_time = 0
@@ -274,7 +283,9 @@ async def handle_withdraw_quantity(client, message, state_doc):
         await safe_reply_photo(message, _FAILED_PHOTO, caption=text, parse_mode=ParseMode.HTML)
         return
 
-    quantity = int(raw_qty)
+    original_quantity = int(raw_qty)
+    quantity = round_to_nearest_50(original_quantity)
+
     if quantity <= 0:
         if await handle_withdraw_invalid_attempt(client, message, state_doc):
             return
@@ -293,11 +304,19 @@ async def handle_withdraw_quantity(client, message, state_doc):
     if quantity > balance:
         if await handle_withdraw_invalid_attempt(client, message, state_doc):
             return
-        text = (
-            "⌈ 🚫 ɪɴsᴜғғɪᴄɪᴇɴᴛ ʙᴀʟᴀɴᴄᴇ ⌋\n\n"
-            "━━━━━━━━━━━━━━\n\n"
-            f"The requested quantity exceeds your available balance of {balance}."
-        )
+        if quantity != original_quantity:
+            text = (
+                "⌈ 🚫 ɪɴsᴜғғɪᴄɪᴇɴᴛ ʙᴀʟᴀɴᴄᴇ ⌋\n\n"
+                "━━━━━━━━━━━━━━\n\n"
+                f"Your request of {original_quantity:,} was adjusted to {quantity:,} (multiple of 50).\n"
+                f"This exceeds your available balance of {balance:,}."
+            )
+        else:
+            text = (
+                "⌈ 🚫 ɪɴsᴜғғɪᴄɪᴇɴᴛ ʙᴀʟᴀɴᴄᴇ ⌋\n\n"
+                "━━━━━━━━━━━━━━\n\n"
+                f"The requested quantity exceeds your available balance of {balance}."
+            )
         await safe_reply_photo(message, _FAILED_PHOTO, caption=text, parse_mode=ParseMode.HTML)
         return
 
@@ -317,22 +336,38 @@ async def handle_withdraw_quantity(client, message, state_doc):
     if quantity < min_allowed:
         if await handle_withdraw_invalid_attempt(client, message, state_doc):
             return
-        text = (
-            "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
-            "━━━━━━━━━━━━━━\n\n"
-            f"Quantity is below the minimum required amount of {min_allowed}."
-        )
+        if quantity != original_quantity:
+            text = (
+                "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
+                "━━━━━━━━━━━━━━\n\n"
+                f"Your request of {original_quantity:,} was adjusted to {quantity:,} (multiple of 50).\n"
+                f"This is below the minimum required amount of {min_allowed}."
+            )
+        else:
+            text = (
+                "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
+                "━━━━━━━━━━━━━━\n\n"
+                f"Quantity is below the minimum required amount of {min_allowed}."
+            )
         await safe_reply_photo(message, _FAILED_PHOTO, caption=text, parse_mode=ParseMode.HTML)
         return
 
     if quantity > smm_max:
         if await handle_withdraw_invalid_attempt(client, message, state_doc):
             return
-        text = (
-            "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
-            "━━━━━━━━━━━━━━\n\n"
-            f"Quantity exceeds the maximum service limit of {smm_max}."
-        )
+        if quantity != original_quantity:
+            text = (
+                "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇ─ ⌋\n\n"
+                "━━━━━━━━━━━━━━\n\n"
+                f"Your request of {original_quantity:,} was adjusted to {quantity:,} (multiple of 50).\n"
+                f"This exceeds the maximum service limit of {smm_max}."
+            )
+        else:
+            text = (
+                "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
+                "━━━━━━━━━━━━━━\n\n"
+                f"Quantity exceeds the maximum service limit of {smm_max}."
+            )
         await safe_reply_photo(message, _FAILED_PHOTO, caption=text, parse_mode=ParseMode.HTML)
         return
 
@@ -342,6 +377,7 @@ async def handle_withdraw_quantity(client, message, state_doc):
         {
             "$set": {
                 "withdraw_quantity": quantity,
+                "original_quantity": original_quantity,
                 "mode": "confirming_withdraw",
                 "updated_at": datetime.now(timezone.utc)
             }
@@ -351,16 +387,24 @@ async def handle_withdraw_quantity(client, message, state_doc):
     type_label = "❤️ Likes" if withdraw_type == "likes" else "👀 Views"
     link = state_doc["withdraw_link"]
 
-    text = (
-        "⌈ 💸 ʀᴇᴠɪᴇᴡ ᴏʀᴅᴇʀ ⌋\n\n"
-        "<b>📦 Order Details</b>\n"
+    review_lines = [
+        "⌈ 💸 ʀᴇᴠɪᴇᴡ ᴏʀᴅᴇʀ ⌋\n\n",
+        "<b>📦 Order Details</b>\n",
         f"{type_label} : <b>{quantity:,}</b>\n\n"
-        "━━━━━━━━━━━━━━\n\n"
-        "<b>🎯 Target</b>\n"
-        f"<code>{link}</code>\n\n"
-        "━━━━━━━━━━━━━━\n\n"
+    ]
+    if quantity != original_quantity:
+        review_lines.append(
+            f"⚠️ <b>Adjusted from :</b> <code>{original_quantity:,}</code>\n"
+            "💡 <b>Reason :</b> Rounded to nearest multiple of 50\n\n"
+        )
+    review_lines.extend([
+        "━━━━━━━━━━━━━━\n\n",
+        "<b>🎯 Target</b>\n",
+        f"<code>{link}</code>\n\n",
+        "━━━━━━━━━━━━━━\n\n",
         "<i>Review before confirming.</i>"
-    )
+    ])
+    text = "".join(review_lines)
 
     markup = InlineKeyboardMarkup([
         [
@@ -410,6 +454,7 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
     withdraw_type = state_doc["withdraw_type"]
     quantity = state_doc["withdraw_quantity"]
     link = state_doc["withdraw_link"]
+    original_quantity = state_doc.get("original_quantity", quantity)
 
     # Recheck balance, tier and force-sub
     user_doc = await get_user(user_id)
@@ -518,24 +563,37 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
                 {"status": "Pending", "time": now}
             ]
         }
+        if quantity != original_quantity:
+            order_doc["original_quantity"] = original_quantity
+            order_doc["adjusted"] = True
+            order_doc["adjustment_reason"] = "Nearest multiple of 50"
         await orders_collection.insert_one(order_doc)
 
         type_icon = "❤️" if withdraw_type == "likes" else "👀"
         type_label = "Likes" if withdraw_type == "likes" else "Views"
         
-        text = (
-            "<b>⌈ 💸 ᴏʀᴅᴇʀ sᴜʙᴍɪᴛᴛᴇᴅ ⌋</b>\n\n"
-            "<b>━━━━━━━━━━━━━━</b>\n\n"
-            "<b>🚀 Order Confirmed</b>\n\n"
-            f"<b>Your {type_label} order has been successfully placed and queued for delivery.</b>\n\n"
-            "<b>━━━━━━━━━━━━━━</b>\n\n"
+        success_text_lines = [
+            "<b>⌈ 💸 ᴏʀᴅᴇʀ sᴜʙᴍɪᴛᴛᴇᴅ ⌋</b>\n\n",
+            "<b>━━━━━━━━━━━━━━</b>\n\n",
+            "<b>🚀 Order Confirmed</b>\n\n",
+            f"<b>Your {type_label} order has been successfully placed and queued for delivery.</b>\n\n",
+            "<b>━━━━━━━━━━━━━━</b>\n\n",
             f"<b>{type_icon} {type_label} : {quantity:,}</b>\n\n"
-            f"<b>🆔 Order ID : <code>{order_id}</code></b>\n\n"
-            "<b>━━━━━━━━━━━━━━</b>\n\n"
-            "<b>🔔 We'll notify you automatically when delivery is complete.</b>\n\n"
-            "<b>━━━━━━━━━━━━━━</b>\n\n"
+        ]
+        if quantity != original_quantity:
+            success_text_lines.append(
+                f"<b>⚠️ Adjusted from : <code>{original_quantity:,}</code></b>\n"
+                f"<b>💡 Reason : Rounded to nearest multiple of 50</b>\n\n"
+                "<b>━━━━━━━━━━━━━━</b>\n\n"
+            )
+        success_text_lines.extend([
+            f"<b>🆔 Order ID : <code>{order_id}</code></b>\n\n",
+            "<b>━━━━━━━━━━━━━━</b>\n\n",
+            "<b>🔔 We'll notify you automatically when delivery is complete.</b>\n\n",
+            "<b>━━━━━━━━━━━━━━</b>\n\n",
             "<b>⏳ Delivery times may vary depending on provider availability.</b>"
-        )
+        ])
+        text = "".join(success_text_lines)
         
         from armada.utils.ui_labels import BTN_REFRESH, BTN_BACK, BTN_CLOSE
         markup = InlineKeyboardMarkup([
@@ -558,7 +616,7 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
         await callback_query.answer("Order successfully placed!")
 
         # Post to Proof log
-        await send_proof_log(client, callback_query.from_user, withdraw_type, quantity, link, order_id, "Pending", time_str)
+        await send_proof_log(client, callback_query.from_user, withdraw_type, quantity, link, order_id, "Pending", time_str, original_quantity)
 
     elif explicit_error:
         # CASE 2: Explicit Rejection -> Atomic Refund
@@ -605,30 +663,42 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
                 {"status": "VerificationRequired", "time": now}
             ]
         }
+        if quantity != original_quantity:
+            order_doc["original_quantity"] = original_quantity
+            order_doc["adjusted"] = True
+            order_doc["adjustment_reason"] = "Nearest multiple of 50"
         await orders_collection.insert_one(order_doc)
 
         type_label = "❤️ Likes" if withdraw_type == "likes" else "👀 Views"
-        text = (
-            "⌈ ⚠️ ʜᴇʟᴅ ғᴏʀ ʀᴇᴠɪᴇᴡ ⌋\n\n"
-            "━━━━━━━━━━━━━━\n\n"
-            "We were unable to verify your order status immediately due to a network delay.\n"
-            "The transaction is being held for verification.\n\n"
-            "━━━━━━━━━━━━━━\n\n"
-            "<b>📦 Order Details</b>\n\n"
-            f"Type : {type_label}\n"
+        held_text_lines = [
+            "⌈ ⚠️ ʜᴇʟᴅ ғᴏʀ ʀᴇᴠɪᴇᴡ ⌋\n\n",
+            "━━━━━━━━━━━━━━\n\n",
+            "We were unable to verify your order status immediately due to a network delay.\n",
+            "The transaction is being held for verification.\n\n",
+            "━━━━━━━━━━━━━━\n\n",
+            "<b>📦 Order Details</b>\n\n",
+            f"Type : {type_label}\n",
             f"Quantity : <b>{quantity:,}</b>\n"
-            f"Link : <code>{link}</code>\n\n"
-            "━━━━━━━━━━━━━━\n\n"
+        ]
+        if quantity != original_quantity:
+            held_text_lines.append(
+                f"Original Request : <b>{original_quantity:,}</b>\n"
+                "Adjustment Reason : Nearest multiple of 50\n\n"
+            )
+        held_text_lines.extend([
+            f"Link : <code>{link}</code>\n\n",
+            "━━━━━━━━━━━━━━\n\n",
             "Status : <b>Verification Required</b>"
-        )
+        ])
+        text = "".join(held_text_lines)
         await callback_query.message.edit_caption(text, parse_mode=ParseMode.HTML)
         await callback_query.answer("Order pending verification.", show_alert=True)
 
         # Post to Proof log
-        await send_proof_log(client, callback_query.from_user, withdraw_type, quantity, link, temp_order_id, "VerificationRequired", time_str)
+        await send_proof_log(client, callback_query.from_user, withdraw_type, quantity, link, temp_order_id, "VerificationRequired", time_str, original_quantity)
 
 # ── Proof Channel Sender ──────────────────────────────────────────────────────
-async def send_proof_log(client, user, withdraw_type, quantity, link, order_id, status, time_str):
+async def send_proof_log(client, user, withdraw_type, quantity, link, order_id, status, time_str, original_quantity=None):
     from armada.__init__ import PROOFS_CHANNEL_ID
     target = PROOFS_CHANNEL_ID
     
@@ -668,6 +738,8 @@ async def send_proof_log(client, user, withdraw_type, quantity, link, order_id, 
             type_label = "Likes" if withdraw_type == "likes" else "Views"
             type_icon = "❤️" if withdraw_type == "likes" else "👀"
             type_line = f"{type_icon} {type_label} : <b>{quantity:,}</b>"
+            if original_quantity is not None and original_quantity != quantity:
+                type_line += f"\n⚠️ Adjusted from : <b>{original_quantity:,}</b> (Nearest multiple of 50)"
             
             proof_text = (
                 "⌈ 📸 ᴏʀᴅᴇʀ ʟᴏɢ ⌋\n\n"

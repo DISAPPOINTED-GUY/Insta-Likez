@@ -67,32 +67,44 @@ def _get_status_display(status: str) -> str:
     elif status == "Failed":
         return "🔴 Failed"
     else:
-        # Gracefully handle other/unknown statuses
         return f"⚪ {status}" if status else "⚪ Unknown"
 
 
 # =========================
 # Helper: Render Paginated Orders Page
 # =========================
-async def _render_orders_page(user_id: int, page: int = 1) -> tuple[str, InlineKeyboardMarkup]:
+async def _render_orders_page(user_id: int, page: int = 1, target_user_id: int | None = None, is_emperor_context: bool = False) -> tuple[str, InlineKeyboardMarkup]:
     user_id = int(user_id)
     page = int(page)
     limit = 10
     skip = (page - 1) * limit
 
+    query_user_id = target_user_id if target_user_id is not None else user_id
     # Query matching integer or string user_id for legacy compatibility
-    user_query = {"$or": [{"user_id": user_id}, {"user_id": str(user_id)}]}
+    user_query = {"$or": [{"user_id": query_user_id}, {"user_id": str(query_user_id)}]}
     total_orders = await orders_collection.count_documents(user_query)
 
     # Empty State Page
     if total_orders == 0:
+        name_str = ""
+        if target_user_id is not None:
+            from armada.database.users import get_user
+            target_user = await get_user(target_user_id)
+            if target_user:
+                username = target_user.get("username") or ""
+                first_name = target_user.get("first_name") or ""
+                if username:
+                    name_str = f"for @{username} ({target_user_id}) "
+                elif first_name:
+                    name_str = f"for {first_name} ({target_user_id}) "
         text = (
             "⌈ 📦 ᴏʀᴅᴇʀs ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
-            "No orders are available for this account.\n\n"
-            "Create a withdrawal request to begin tracking activity."
+            f"No orders are available {name_str}in this account."
         )
-        markup = InlineKeyboardMarkup([[InlineKeyboardButton(BTN_CLOSE, callback_data="close")]])
+        back_btn = "emperor:orders" if is_emperor_context else "close"
+        back_label = "⌈ 🔙 ʙᴀᴄᴋ ⌋" if is_emperor_context else BTN_CLOSE
+        markup = InlineKeyboardMarkup([[InlineKeyboardButton(back_label, callback_data=back_btn)]])
         return text, markup
 
     # Calculate pages
@@ -122,9 +134,24 @@ async def _render_orders_page(user_id: int, page: int = 1) -> tuple[str, InlineK
     cursor = orders_collection.find(user_query).sort("created_at", -1).skip(skip).limit(limit)
     orders = await cursor.to_list(None)
 
+    name_header = ""
+    if target_user_id is not None:
+        from armada.database.users import get_user
+        target_user = await get_user(target_user_id)
+        name_str = f"User: {target_user_id}"
+        if target_user:
+            username = target_user.get("username") or ""
+            first_name = target_user.get("first_name") or ""
+            if username:
+                name_str = f"@{username} ({target_user_id})"
+            elif first_name:
+                name_str = f"{first_name} ({target_user_id})"
+        name_header = f"👤 <b>{name_str}</b>\n"
+
     # Format message text
     text = (
-        "⌈ 📦 ᴏʀᴅᴇʀs ⌋\n\n"
+        "⌈ 📦 ᴏʀᴅᴇʀs ⌋\n"
+        f"{name_header}"
         "<b>📊 Orders Status</b>\n"
         f"📦 Total : <b>{total_orders:,}</b>\n\n"
         f"🟢 Completed : <b>{completed:,}</b>\n"
@@ -142,7 +169,10 @@ async def _render_orders_page(user_id: int, page: int = 1) -> tuple[str, InlineK
         o_id = order.get("order_id")
         if not o_id:
             continue
-        row.append(InlineKeyboardButton(f"⌈ #{o_id} ⌋", callback_data=f"orders:view:{o_id}:{page}"))
+        cb_data = f"orders:view:{o_id}:{page}"
+        if target_user_id is not None:
+            cb_data += f":{target_user_id}"
+        row.append(InlineKeyboardButton(f"⌈ #{o_id} ⌋", callback_data=cb_data))
         if len(row) == 2:
             keyboard_buttons.append(row)
             row = []
@@ -152,14 +182,23 @@ async def _render_orders_page(user_id: int, page: int = 1) -> tuple[str, InlineK
     # Add navigation buttons row
     nav_row = []
     if page > 1:
-        nav_row.append(InlineKeyboardButton(BTN_PREV, callback_data=f"orders:list:{page - 1}"))
+        cb_prev = f"orders:list:{page - 1}"
+        if target_user_id is not None:
+            cb_prev += f":{target_user_id}"
+        nav_row.append(InlineKeyboardButton(BTN_PREV, callback_data=cb_prev))
     if page < total_pages:
-        nav_row.append(InlineKeyboardButton(BTN_NEXT, callback_data=f"orders:list:{page + 1}"))
+        cb_next = f"orders:list:{page + 1}"
+        if target_user_id is not None:
+            cb_next += f":{target_user_id}"
+        nav_row.append(InlineKeyboardButton(BTN_NEXT, callback_data=cb_next))
     if nav_row:
         keyboard_buttons.append(nav_row)
 
-    # Add close button
-    keyboard_buttons.append([InlineKeyboardButton(BTN_CLOSE, callback_data="close")])
+    # Add close or back button
+    if is_emperor_context:
+        keyboard_buttons.append([InlineKeyboardButton("⌈ 🔙 ʙᴀᴄᴋ ⌋", callback_data="emperor:orders")])
+    else:
+        keyboard_buttons.append([InlineKeyboardButton(BTN_CLOSE, callback_data="close")])
     markup = InlineKeyboardMarkup(keyboard_buttons)
     
     return text, markup
@@ -168,19 +207,25 @@ async def _render_orders_page(user_id: int, page: int = 1) -> tuple[str, InlineK
 # =========================
 # Helper: Render Order Details Screen
 # =========================
-async def _render_order_details(user_id: int, order_id: str, page: int) -> tuple[str, InlineKeyboardMarkup]:
+async def _render_order_details(user_id: int, order_id: str, page: int, target_user_id: int | None = None) -> tuple[str, InlineKeyboardMarkup]:
     # Fetch order record
     order = await orders_collection.find_one({"order_id": str(order_id)})
     
-    # Security check: Must exist and belong to the requesting user
-    if not order or int(order.get("user_id", 0)) != int(user_id):
+    # Security check: Must exist and belong to the requesting user, unless requesting user is Emperor
+    from armada.utils.auth import is_emperor
+    is_emp = await is_emperor(user_id)
+    order_owner = int(order.get("user_id", 0)) if order else 0
+    if not order or (order_owner != int(user_id) and not is_emp):
         text = (
             "⌈ 🚫 ɴᴏᴛ ғᴏᴜɴᴅ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
             "The requested order could not be located."
         )
+        back_cb = f"orders:list:{page}"
+        if target_user_id is not None:
+            back_cb += f":{target_user_id}"
         markup = InlineKeyboardMarkup([
-            [InlineKeyboardButton(BTN_BACK, callback_data=f"orders:list:{page}")],
+            [InlineKeyboardButton(BTN_BACK, callback_data=back_cb)],
             [InlineKeyboardButton(BTN_CLOSE, callback_data="close")]
         ])
         return text, markup
@@ -196,12 +241,26 @@ async def _render_order_details(user_id: int, order_id: str, page: int) -> tuple
 
     status_display = _get_status_display(order.get("status"))
 
+    name_header = ""
+    if target_user_id is not None:
+        from armada.database.users import get_user
+        target_user = await get_user(target_user_id)
+        name_str = f"User: {target_user_id}"
+        if target_user:
+            username = target_user.get("username") or ""
+            first_name = target_user.get("first_name") or ""
+            if username:
+                name_str = f"@{username} ({target_user_id})"
+            elif first_name:
+                name_str = f"{first_name} ({target_user_id})"
+        name_header = f"👤 <b>{name_str}</b>\n"
+
     # Format Details Page Header
     text_lines = [
-        "⌈ 📦 ᴏʀᴅᴇʀ ᴅᴇᴛᴀɪʟs ⌋\n\n"
-        "<b>📦 Order Details</b>\n"
-        f"ID : <code>{order_id}</code>\n"
-        f"Asset : {asset_display}  Qty : <b>{order.get('quantity', 0):,}</b>\n"
+        "⌈ 📦 ᴏʀᴅᴇʀ ᴅᴇᴛᴀɪʟs ⌋\n" + (f"{name_header}\n" if name_header else "\n"),
+        "<b>📦 Order Details</b>\n",
+        f"ID : <code>{order_id}</code>\n",
+        f"Asset : {asset_display}  Qty : <b>{order.get('quantity', 0):,}</b>\n",
         f"Status : {status_display}\n"
     ]
 
@@ -238,12 +297,18 @@ async def _render_order_details(user_id: int, order_id: str, page: int) -> tuple
     text = "".join(text_lines)
 
     # Keyboard layout
+    refresh_cb = f"orders:refresh:{order_id}:{page}"
+    back_cb = f"orders:list:{page}"
+    if target_user_id is not None:
+        refresh_cb += f":{target_user_id}"
+        back_cb += f":{target_user_id}"
+
     markup = InlineKeyboardMarkup([
         [
-            InlineKeyboardButton(BTN_REFRESH, callback_data=f"orders:refresh:{order_id}:{page}"),
-            InlineKeyboardButton(BTN_BACK, callback_data=f"orders:list:{page}")
+            InlineKeyboardButton(BTN_REFRESH, callback_data=refresh_cb),
+            InlineKeyboardButton(BTN_BACK, callback_data=back_cb)
         ],
-        [InlineKeyboardButton(BTN_CLOSE, callback_data="close")]
+        [InlineKeyboardButton("⌈ 🔙 ʙᴀᴄᴋ ᴛᴏ ᴍᴇɴᴜ ⌋" if target_user_id is not None else BTN_CLOSE, callback_data="emperor:orders" if target_user_id is not None else "close")]
     ])
 
     return text, markup
@@ -276,16 +341,29 @@ async def orders_handler(client, message):
 # =========================
 # Callback Handlers
 # =========================
-@bot.on_callback_query(filters.regex(r"^orders:list:(\d+)$"))
+@bot.on_callback_query(filters.regex(r"^orders:list:(\d+)(?::(\d+))?$"))
 async def orders_list_callback(client, callback_query):
     user = getattr(callback_query, "from_user", None)
     if not user:
         return
 
-    user_query = {"$or": [{"user_id": user.id}, {"user_id": str(user.id)}]}
-    total_orders = await orders_collection.count_documents(user_query)
     page = int(callback_query.matches[0].group(1))
-    text, markup = await _render_orders_page(user.id, page=page)
+
+    target_user_id = None
+    is_emperor_context = False
+    if len(callback_query.matches[0].groups()) > 1 and callback_query.matches[0].group(2):
+        from armada.utils.auth import is_emperor
+        target_user_id = int(callback_query.matches[0].group(2))
+        is_emperor_context = True
+        if not await is_emperor(user.id):
+            await callback_query.answer("🚫 Emperor access required.", show_alert=True)
+            return
+
+    query_user_id = target_user_id if target_user_id is not None else user.id
+    user_query = {"$or": [{"user_id": query_user_id}, {"user_id": str(query_user_id)}]}
+    total_orders = await orders_collection.count_documents(user_query)
+
+    text, markup = await _render_orders_page(user.id, page=page, target_user_id=target_user_id, is_emperor_context=is_emperor_context)
     
     import os
     img_name = "orders.png" if total_orders == 0 else "choose_order.png"
@@ -294,7 +372,7 @@ async def orders_list_callback(client, callback_query):
     await callback_query.answer()
 
 
-@bot.on_callback_query(filters.regex(r"^orders:view:(\w+):(\d+)$"))
+@bot.on_callback_query(filters.regex(r"^orders:view:(\w+):(\d+)(?::(\d+))?$"))
 async def orders_view_callback(client, callback_query):
     user = getattr(callback_query, "from_user", None)
     if not user:
@@ -302,8 +380,16 @@ async def orders_view_callback(client, callback_query):
 
     order_id = callback_query.matches[0].group(1)
     page = int(callback_query.matches[0].group(2))
+
+    target_user_id = None
+    if len(callback_query.matches[0].groups()) > 2 and callback_query.matches[0].group(3):
+        from armada.utils.auth import is_emperor
+        target_user_id = int(callback_query.matches[0].group(3))
+        if not await is_emperor(user.id):
+            await callback_query.answer("🚫 Emperor access required.", show_alert=True)
+            return
     
-    text, markup = await _render_order_details(user.id, order_id, page=page)
+    text, markup = await _render_order_details(user.id, order_id, page=page, target_user_id=target_user_id)
     
     order = await orders_collection.find_one({"order_id": str(order_id)})
     status = str(order.get("status") if order else "").lower()
@@ -317,7 +403,7 @@ async def orders_view_callback(client, callback_query):
     await callback_query.answer()
 
 
-@bot.on_callback_query(filters.regex(r"^orders:refresh:(\w+):(\d+)$"))
+@bot.on_callback_query(filters.regex(r"^orders:refresh:(\w+):(\d+)(?::(\d+))?$"))
 async def orders_refresh_callback(client, callback_query):
     user = getattr(callback_query, "from_user", None)
     if not user:
@@ -325,8 +411,16 @@ async def orders_refresh_callback(client, callback_query):
 
     order_id = callback_query.matches[0].group(1)
     page = int(callback_query.matches[0].group(2))
+
+    target_user_id = None
+    if len(callback_query.matches[0].groups()) > 2 and callback_query.matches[0].group(3):
+        from armada.utils.auth import is_emperor
+        target_user_id = int(callback_query.matches[0].group(3))
+        if not await is_emperor(user.id):
+            await callback_query.answer("🚫 Emperor access required.", show_alert=True)
+            return
     
-    text, markup = await _render_order_details(user.id, order_id, page=page)
+    text, markup = await _render_order_details(user.id, order_id, page=page, target_user_id=target_user_id)
     
     order = await orders_collection.find_one({"order_id": str(order_id)})
     status = str(order.get("status") if order else "").lower()
