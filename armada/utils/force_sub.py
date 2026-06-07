@@ -451,13 +451,12 @@ async def send_force_sub_prompt(client, update, channels: list | None = None, te
 			text_parts = [
     "⌈ 📲 ᴊᴏɪɴ ʀᴇǫᴜɪʀᴇᴅ ⌋\n\n",
     "<b>🎁 Your Rewards Are Waiting</b>\n",
-    "Join the channels below and tap <b>✅ Verify</b> to unlock Free Likes and Views"
+    "Join the channels below and tap <b>\n✅ Verify</b> to unlock Free Likes and Views"
 ]
 			if missing_lines:
 				text_parts.append(f"\n\n{missing_lines}")
 			text_parts.append(
 				"\n\n━━━━━━━━━━━━━━\n\n"
-				"<i>Tap the button to join, then press Verify.</i>"
 			)
 			text = "".join(text_parts)
 		buttons = [
