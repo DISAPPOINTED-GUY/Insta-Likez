@@ -115,6 +115,14 @@ async def withdraw_asset_callback(client, callback_query):
     eyes = int((user_doc or {}).get("eyes", 0) or 0)
     
     has_withdrawn = bool((user_doc or {}).get("has_withdrawn", False) or (user_doc or {}).get("first_withdrawal_done", False))
+    
+    # Check if user is a daily bonus farmer (claims > 0, referrals < 3) and this is a subsequent withdrawal
+    total_bonus_claims = int((user_doc or {}).get("total_bonus_claims", 0) or 0)
+    total_referrals = int((user_doc or {}).get("total_referrals", (user_doc or {}).get("referrals", 0)) or 0)
+    if has_withdrawn and total_bonus_claims > 0 and total_referrals < 3:
+        await callback_query.answer("⚠️ Withdrawal Blocked: Subsequent withdrawals for daily bonus farmers require a minimum of 3 referrals.", show_alert=True)
+        return
+
     req_hearts = 100 if has_withdrawn else 50
     req_eyes = 1000 if has_withdrawn else 500
 
@@ -461,6 +469,15 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
     balance_key = "hearts" if withdraw_type == "likes" else "eyes"
     balance = int((user_doc or {}).get(balance_key, 0) or 0)
     has_withdrawn = bool((user_doc or {}).get("has_withdrawn", False) or (user_doc or {}).get("first_withdrawal_done", False))
+    
+    # Check if user is a daily bonus farmer (claims > 0, referrals < 3) and this is a subsequent withdrawal
+    total_bonus_claims = int((user_doc or {}).get("total_bonus_claims", 0) or 0)
+    total_referrals = int((user_doc or {}).get("total_referrals", (user_doc or {}).get("referrals", 0)) or 0)
+    if has_withdrawn and total_bonus_claims > 0 and total_referrals < 3:
+        await callback_query.answer("⚠️ Withdrawal Blocked: Subsequent withdrawals for daily bonus farmers require a minimum of 3 referrals.", show_alert=True)
+        await async_user_state_collection.delete_one({"user_id": user_id})
+        return
+
     tier_min = (100 if has_withdrawn else 50) if withdraw_type == "likes" else (1000 if has_withdrawn else 500)
 
     # 1. Force sub check

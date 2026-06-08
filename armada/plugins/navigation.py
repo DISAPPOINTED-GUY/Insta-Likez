@@ -289,6 +289,22 @@ async def nav_withdraw(client, message):
 	
 	has_withdrawn = bool((user_doc or {}).get("has_withdrawn", False) or (user_doc or {}).get("first_withdrawal_done", False))
 	
+	# Check if user is a daily bonus farmer (claims > 0, referrals < 3) and this is a subsequent withdrawal
+	total_bonus_claims = int((user_doc or {}).get("total_bonus_claims", 0) or 0)
+	total_referrals = int((user_doc or {}).get("total_referrals", (user_doc or {}).get("referrals", 0)) or 0)
+	if has_withdrawn and total_bonus_claims > 0 and total_referrals < 3:
+		text = (
+			"⌈ 💸 ᴡɪᴛʜᴅʀᴀᴡ ⌋\n\n"
+			"<b>⚠️ Withdrawal Blocked</b>\n\n"
+			"Subsequent withdrawals for accounts utilizing the Daily Bonus require a minimum of 3 referrals.\n\n"
+			"━━━━━━━━━━━━━━\n\n"
+			f"👥 Referrals : <b>{total_referrals} / 3</b>\n\n"
+			"<i>Please invite at least 3 friends using your referral link to unlock withdrawals.</i>"
+		)
+		markup = InlineKeyboardMarkup([[InlineKeyboardButton("⌈ ❌ ᴄʟᴏsᴇ ⌋", callback_data="close")]])
+		await safe_reply_photo(message, photo_path, caption=text, reply_markup=markup)
+		return
+
 	req_hearts = 100 if has_withdrawn else 50
 	req_eyes = 1000 if has_withdrawn else 500
 	

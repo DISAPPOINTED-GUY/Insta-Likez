@@ -74,6 +74,16 @@ async def check_and_trigger_tier_upgrade(client, user_id: int, user_doc: dict | 
 			{"$set": {"withdrawal_milestone_hit": True}}
 		)
 
+		# Promote normal to active user if they reach this milestone without referrals
+		total_referrals = int(user_doc.get("total_referrals", user_doc.get("referrals", 0)) or 0)
+		if total_referrals == 0:
+			from armada.database.users import active_users_collection
+			await active_users_collection.update_one(
+				{"user_id": int(user_id)},
+				{"$setOnInsert": {"user_id": int(user_id), "promoted_at": datetime.now(timezone.utc)}},
+				upsert=True,
+			)
+
 		# Notify the user
 		if client is not None:
 			try:

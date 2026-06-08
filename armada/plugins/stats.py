@@ -144,6 +144,7 @@ async def stats_bot_callback(client, callback_query):
         "⌈ 🤖 ʙᴏᴛ ⌋\n\n"
         "<b>👥 Community</b>\n\n"
         f"👥 Users : <b>{data.get('total_users_count', 0):,}</b>\n"
+        f"👥 Active Users : <b>{data.get('active_users', 0):,}</b>\n"
         f"👥 Referrals : <b>{data.get('total_referrals', 0):,}</b>\n"
         f"🎲 Bonus Claims : <b>{data.get('bonus_claims', 0):,}</b>\n"
         f"📦 Orders : <b>{total_orders:,}</b>\n\n"
