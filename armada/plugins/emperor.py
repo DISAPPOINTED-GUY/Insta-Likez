@@ -305,11 +305,16 @@ async def emperor_orders_targeted(client, query):
 	await query.message.edit_text(text, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("⌈ ❌ ᴄᴀɴᴄᴇʟ ⌋", callback_data="emperor:orders")]]), parse_mode=ParseMode.HTML)
 
 
-@bot.on_message(filters.private & filters.text & ~filters.command(["start", "dashboard"]))
+@bot.on_message(
+	filters.private
+	& filters.text
+	& ~filters.command(["start", "dashboard", "help", "stats", "orders", "redeem", "gift", "gifts", "broadcast", "stop"])
+)
 async def emperor_fs_text_handler(client, message):
 	user = getattr(message, "from_user", None)
 	if not user or not await is_emperor(user.id):
 		message.continue_propagation()
+		return
 		
 	state = await get_emperor_state(user.id)
 	command = state.get("emperor_state")
@@ -344,15 +349,17 @@ async def emperor_fs_text_handler(client, message):
 				return
 				
 		except Exception as e:
+			from html import escape
 			text = (
 				"⌈ 🚫 ᴠᴇʀɪғɪᴄᴀᴛɪᴏɴ ғᴀɪʟᴇᴅ ⌋\n\n"
 				"━━━━━━━━━━━━━━\n\n"
-				f"Could not verify channel: {e}\n\n"
+				f"Could not verify channel: {escape(str(e))}\n\n"
 				"Make sure the bot is an admin."
 			)
 			await message.reply(text, parse_mode=ParseMode.HTML)
 			return
 			
+		from html import escape
 		from armada.database.forcesub_channels import add_or_update_channel
 		await add_or_update_channel(channel_id, title=title, username=username)
 		await clear_emperor_state(user.id)
@@ -360,7 +367,7 @@ async def emperor_fs_text_handler(client, message):
 		text = (
 			"⌈ ✅ ᴄᴏᴍᴘʟᴇᴛᴇ ⌋\n\n"
 			"━━━━━━━━━━━━━━\n\n"
-			f"Channel **{title}** added successfully."
+			f"Channel <b>{escape(str(title or channel_id))}</b> added successfully."
 		)
 		await message.reply(text, parse_mode=ParseMode.HTML)
 		

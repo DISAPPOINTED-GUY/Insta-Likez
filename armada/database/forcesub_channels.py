@@ -22,12 +22,20 @@ def _active_channels_query() -> dict:
     }
 
 
+_INDEX_READY = False
+_INVITE_CACHE_INDEX_READY = False
+
+
 async def ensure_indexes() -> None:
+    global _INDEX_READY
+    if _INDEX_READY:
+        return
     await channels_collection.create_index("channel_id", unique=True)
     await channels_collection.create_index("position", unique=True, sparse=True)
     await channels_collection.create_index([("active", 1), ("position", 1)])
     await pending_requests_collection.create_index([("user_id", 1), ("channel_id", 1)], unique=True)
     await pending_requests_collection.create_index("created_at")
+    _INDEX_READY = True
 
 
 async def get_max_position() -> int:
@@ -289,8 +297,16 @@ async def remove_pending_requests(user_id: int, channel_ids: List[int]) -> None:
 invite_link_cache_collection = async_db["invite_link_cache"]
 
 
-async def get_cached_invite_link(channel_id: int) -> Optional[str]:
+async def _ensure_invite_cache_index() -> None:
+    global _INVITE_CACHE_INDEX_READY
+    if _INVITE_CACHE_INDEX_READY:
+        return
     await invite_link_cache_collection.create_index("channel_id", unique=True)
+    _INVITE_CACHE_INDEX_READY = True
+
+
+async def get_cached_invite_link(channel_id: int) -> Optional[str]:
+    await _ensure_invite_cache_index()
     doc = await invite_link_cache_collection.find_one({"channel_id": int(channel_id)})
     if not doc:
         return None
@@ -301,7 +317,7 @@ async def get_cached_invite_link(channel_id: int) -> Optional[str]:
 
 
 async def set_cached_invite_link(channel_id: int, invite_link: str) -> None:
-    await invite_link_cache_collection.create_index("channel_id", unique=True)
+    await _ensure_invite_cache_index()
     expires_at = int(time.time()) + 24 * 3600
     await invite_link_cache_collection.update_one(
         {"channel_id": int(channel_id)},

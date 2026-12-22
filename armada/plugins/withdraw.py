@@ -2,6 +2,7 @@ import time
 import re
 import logging
 import os
+from html import escape
 from datetime import datetime, timezone
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, InputMediaPhoto
 from pyrogram.enums import ParseMode
@@ -27,18 +28,17 @@ _PROCESSING_PHOTO = os.path.join(_IMAGES_DIR, "choose_order.png")
 _FAILED_PHOTO = os.path.join(_IMAGES_DIR, "order_failed+refunded.png")
 _SUCCESS_PHOTO = os.path.join(_IMAGES_DIR, "order_created.png")
 
-# URL Validation Regex
+# Instagram Post / Reel / TV / Share URL Validation Regex
 URL_REGEX = re.compile(
-    r'^https?://'
-    r'(?:(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+(?:[A-Z]{2,6}\.?|[A-Z0-9-]{2,}\.?)|'
-    r'localhost|'
-    r'\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})'
-    r'(?::\d+)?'
-    r'(?:/?|[/?]\S+)$', re.IGNORECASE
+    r'^https?://(?:(?:www|m)\.)?instagram\.com/'
+    r'(?:(?:[A-Za-z0-9_.]+/)?(?:p|reel|reels|tv)/[A-Za-z0-9_-]+'
+    r'|share/(?:(?:p|reel)/)?[A-Za-z0-9_-]+)'
+    r'/?(?:\?[^\s]*)?$',
+    re.IGNORECASE,
 )
 
 def is_valid_url(url: str) -> bool:
-    return bool(URL_REGEX.match(url))
+    return bool(URL_REGEX.match((url or "").strip()))
 
 
 def round_to_nearest_50(q: int) -> int:
@@ -170,6 +170,7 @@ async def withdraw_asset_callback(client, callback_query):
 async def withdraw_state_handler(client, message):
     user = getattr(message, "from_user", None)
     if not user:
+        message.continue_propagation()
         return
     user_id = int(user.id)
 
@@ -236,7 +237,7 @@ async def handle_withdraw_link(client, message, state_doc):
         text = (
             "⌈ 🚫 ɪɴᴠᴀʟɪᴅ ʟɪɴᴋ ⌋\n\n"
             "━━━━━━━━━━━━━━\n\n"
-            "The link you provided is not a valid URL.\n"
+            "The link you provided is not a valid Instagram post or reel URL.\n"
             "Please try again with a valid link."
         )
         await safe_reply_photo(message, _FAILED_PHOTO, caption=text, parse_mode=ParseMode.HTML)
@@ -365,7 +366,7 @@ async def handle_withdraw_quantity(client, message, state_doc):
             return
         if quantity != original_quantity:
             text = (
-                "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇ─ ⌋\n\n"
+                "⌈ 🚫 ʟɪᴍɪᴛ ʀᴇsᴛʀɪᴄᴛᴇᴅ ⌋\n\n"
                 "━━━━━━━━━━━━━━\n\n"
                 f"Your request of {original_quantity:,} was adjusted to {quantity:,} (multiple of 50).\n"
                 f"This exceeds the maximum service limit of {smm_max}."
@@ -408,7 +409,7 @@ async def handle_withdraw_quantity(client, message, state_doc):
     review_lines.extend([
         "━━━━━━━━━━━━━━\n\n",
         "<b>🎯 Target</b>\n",
-        f"<code>{link}</code>\n\n",
+        f"<code>{escape(link)}</code>\n\n",
         "━━━━━━━━━━━━━━\n\n",
         "<i>Review before confirming.</i>"
     ])
@@ -440,10 +441,16 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
         await callback_query.answer("⚠️ Session expired. Please start over.", show_alert=True)
         return
 
+    # Atomic state claim prevents double-tap race conditions on both confirm and cancel
     action = callback_query.data.split(":")[-1]
 
     if action == "cancel":
-        await async_user_state_collection.delete_one({"user_id": user_id})
+        claimed_cancel = await async_user_state_collection.find_one_and_delete(
+            {"user_id": user_id, "mode": "confirming_withdraw"}
+        )
+        if not claimed_cancel:
+            await callback_query.answer("⚠️ Session expired. Please start over.", show_alert=True)
+            return
         try:
             await callback_query.message.delete()
         except Exception:
@@ -456,6 +463,14 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
         )
         await safe_send_photo(client, user_id, photo=_FAILED_PHOTO, caption=text, parse_mode=ParseMode.HTML)
         await callback_query.answer("Order cancelled.")
+        return
+
+    state_doc = await async_user_state_collection.find_one_and_update(
+        {"user_id": user_id, "mode": "confirming_withdraw"},
+        {"$set": {"mode": "processing_withdraw", "updated_at": datetime.now(timezone.utc)}},
+    )
+    if not state_doc:
+        await callback_query.answer("⚠️ Order is already processing or session expired.", show_alert=True)
         return
 
     # Action is confirm: Place order
@@ -480,13 +495,18 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
 
     tier_min = (100 if has_withdrawn else 50) if withdraw_type == "likes" else (1000 if has_withdrawn else 500)
 
-    # 1. Force sub check
+    # 1. Force sub check (restore confirming state so the user can retry after verifying)
     if not await check_force_sub(client, user_id):
+        await async_user_state_collection.update_one(
+            {"user_id": user_id, "mode": "processing_withdraw"},
+            {"$set": {"mode": "confirming_withdraw", "updated_at": datetime.now(timezone.utc)}},
+        )
         await send_force_sub_prompt(client, callback_query)
         return
 
     # 2. Tier minimum check
     if quantity < tier_min:
+        await async_user_state_collection.delete_one({"user_id": user_id})
         await callback_query.answer("⚠️ You no longer meet eligibility requirements.", show_alert=True)
         return
 
@@ -540,7 +560,7 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
         else:
             is_unknown_failure = True
             logger.error("Non-dictionary response from SMM panel order: %s", response)
-    except Exception as e:
+    except Exception:
         is_unknown_failure = True
         logger.exception("Exception occurred while communicating with SMM panel")
 
@@ -604,7 +624,7 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
                 "<b>━━━━━━━━━━━━━━</b>\n\n"
             )
         success_text_lines.extend([
-            f"<b>🆔 Order ID : <code>{order_id}</code></b>\n\n",
+            f"<b>🆔 Order ID : <code>{escape(order_id)}</code></b>\n\n",
             "<b>━━━━━━━━━━━━━━</b>\n\n",
             "<b>🔔 We'll notify you automatically when delivery is complete.</b>\n\n",
             "<b>━━━━━━━━━━━━━━</b>\n\n",
@@ -650,7 +670,7 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
         text = (
             "⌈ 💸 ᴏʀᴅᴇʀ ғᴀɪʟᴇᴅ ⌋\n\n"
             "<b>🚫 Order Rejected</b>\n"
-            f"<i>{explicit_error}</i>\n\n"
+            f"<i>{escape(explicit_error)}</i>\n\n"
             "━━━━━━━━━━━━━━\n\n"
             "✅ Your balance has been <b>refunded</b>."
         )
@@ -703,12 +723,12 @@ async def withdraw_confirm_cancel_callback(client, callback_query):
                 "Adjustment Reason : Nearest multiple of 50\n\n"
             )
         held_text_lines.extend([
-            f"Link : <code>{link}</code>\n\n",
+            f"Link : <code>{escape(link)}</code>\n\n",
             "━━━━━━━━━━━━━━\n\n",
             "Status : <b>Verification Required</b>"
         ])
         text = "".join(held_text_lines)
-        await callback_query.message.edit_caption(text, parse_mode=ParseMode.HTML)
+        await safe_edit_caption(callback_query.message, text, parse_mode=ParseMode.HTML)
         await callback_query.answer("Order pending verification.", show_alert=True)
 
         # Post to Proof log
@@ -730,8 +750,6 @@ async def send_proof_log(client, user, withdraw_type, quantity, link, order_id, 
     
     if target:
         try:
-            from html import escape
-            
             def _get_status_display(s: str) -> str:
                 s = str(s or "").strip()
                 if s == "Pending":
@@ -745,12 +763,15 @@ async def send_proof_log(client, user, withdraw_type, quantity, link, order_id, 
                 elif s == "Failed":
                     return "🔴 Failed"
                 else:
-                    return f"⚪ {s}" if s else "⚪ Unknown"
+                    return f"⚪ {escape(s)}" if s else "⚪ Unknown"
 
             status_display = _get_status_display(status)
             
-            full_name = f"{user.first_name} {user.last_name}".strip() if user.last_name else user.first_name
-            username_line = f"@{user.username}" if user.username else f"<a href='tg://user?id={user.id}'>{escape(full_name)}</a>"
+            first_name = str(getattr(user, "first_name", "") or "").strip()
+            last_name = str(getattr(user, "last_name", "") or "").strip()
+            full_name = " ".join(part for part in (first_name, last_name) if part) or f"User {user.id}"
+            username = getattr(user, "username", None)
+            username_line = f"@{escape(username)}" if username else f"<a href='tg://user?id={user.id}'>{escape(full_name)}</a>"
             
             type_label = "Likes" if withdraw_type == "likes" else "Views"
             type_icon = "❤️" if withdraw_type == "likes" else "👀"
@@ -766,14 +787,14 @@ async def send_proof_log(client, user, withdraw_type, quantity, link, order_id, 
                 "━━━━━━━━━━━━━━\n\n"
                 "📦 <b>Order Details</b>\n\n"
                 f"{type_line}\n\n"
-                f"🆔 Order ID : <code>{order_id}</code>\n\n"
+                f"🆔 Order ID : <code>{escape(str(order_id))}</code>\n\n"
                 f"📊 Status : <b>{status_display}</b>\n\n"
                 "━━━━━━━━━━━━━━\n\n"
                 "🔗 <b>Target Link</b>\n\n"
-                f"<code>{link}</code>\n\n"
+                f"<code>{escape(str(link or ''))}</code>\n\n"
                 "━━━━━━━━━━━━━━\n\n"
                 "🕒 <b>Created</b>\n\n"
-                f"{time_str}"
+                f"{escape(str(time_str or ''))}"
             )
             await client.send_message(target, proof_text, parse_mode=ParseMode.HTML)
             logger.info("Proof log sent successfully to channel: %s", target)

@@ -1,4 +1,5 @@
 import math
+from html import escape
 from datetime import datetime, timezone
 from pyrogram.enums import ParseMode
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
@@ -146,7 +147,7 @@ async def _render_orders_page(user_id: int, page: int = 1, target_user_id: int |
                 name_str = f"@{username} ({target_user_id})"
             elif first_name:
                 name_str = f"{first_name} ({target_user_id})"
-        name_header = f"👤 <b>{name_str}</b>\n"
+        name_header = f"👤 <b>{escape(name_str)}</b>\n"
 
     # Format message text
     text = (
@@ -253,13 +254,13 @@ async def _render_order_details(user_id: int, order_id: str, page: int, target_u
                 name_str = f"@{username} ({target_user_id})"
             elif first_name:
                 name_str = f"{first_name} ({target_user_id})"
-        name_header = f"👤 <b>{name_str}</b>\n"
+        name_header = f"👤 <b>{escape(name_str)}</b>\n"
 
     # Format Details Page Header
     text_lines = [
         "⌈ 📦 ᴏʀᴅᴇʀ ᴅᴇᴛᴀɪʟs ⌋\n" + (f"{name_header}\n" if name_header else "\n"),
         "<b>📦 Order Details</b>\n",
-        f"ID : <code>{order_id}</code>\n",
+        f"ID : <code>{escape(str(order_id))}</code>\n",
         f"Asset : {asset_display}  Qty : <b>{order.get('quantity', 0):,}</b>\n",
         f"Status : {status_display}\n"
     ]
@@ -372,7 +373,7 @@ async def orders_list_callback(client, callback_query):
     await callback_query.answer()
 
 
-@bot.on_callback_query(filters.regex(r"^orders:view:(\w+):(\d+)(?::(\d+))?$"))
+@bot.on_callback_query(filters.regex(r"^orders:view:([\w-]+):(\d+)(?::(\d+))?$"))
 async def orders_view_callback(client, callback_query):
     user = getattr(callback_query, "from_user", None)
     if not user:
@@ -403,7 +404,7 @@ async def orders_view_callback(client, callback_query):
     await callback_query.answer()
 
 
-@bot.on_callback_query(filters.regex(r"^orders:refresh:(\w+):(\d+)(?::(\d+))?$"))
+@bot.on_callback_query(filters.regex(r"^orders:refresh:([\w-]+):(\d+)(?::(\d+))?$"))
 async def orders_refresh_callback(client, callback_query):
     user = getattr(callback_query, "from_user", None)
     if not user:

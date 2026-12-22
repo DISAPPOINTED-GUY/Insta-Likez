@@ -283,19 +283,23 @@ async def stats_panel_callback(client, callback_query):
     text_lines = ["⌈ ⚡ ᴘᴀɴᴇʟ ⌋\n\n"]
 
     if api_available:
-        currency = balance_res.get("currency", "$")
+        from armada.__init__ import USD_TO_INR_RATE
+        currency = str(balance_res.get("currency", "$") or "$").strip()
         balance_val = balance_res.get("balance", "0.00")
+        display_currency = currency
         try:
             val_float = float(balance_val)
-            if currency == "USD" or currency == "$":
-                val_float = val_float * 83.0
+            if currency.upper() == "USD" or currency == "$":
+                val_float = val_float * USD_TO_INR_RATE
+                display_currency = "₹"
+            elif currency.upper() == "INR":
+                display_currency = "₹"
             balance_val = f"{val_float:.2f}"
         except (ValueError, TypeError):
             pass
-        currency = "₹"
 
         text_lines.append(
-            f"<b>💰 Panel Balance :</b> <b>{currency}{balance_val}</b>\n\n"
+            f"<b>💰 Panel Balance :</b> <b>{display_currency}{balance_val}</b>\n\n"
             "━━━━━━━━━━━━━━\n\n"
         )
 

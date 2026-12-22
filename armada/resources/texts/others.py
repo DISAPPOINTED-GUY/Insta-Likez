@@ -1,75 +1,70 @@
-# resources kept separately just for style xD
+# Shared UI text constants for Insta-Likez (HTML formatted)
 ACCESS_LOCKED_TEXT = (
     "⌈ 🚫 ᴀᴄᴄᴇss ᴅᴇɴɪᴇᴅ ⌋\n\n"
     "━━━━━━━━━━━━━━\n\n"
-    "⚠️ Operational access locked.\n\n"
-    "Link the bot to a channel or group to open the stats panel."
+    "⚠️ Please join the required channels and verify to access this feature."
 )
 ACCESS_DENIED_TEXT = (
     "⌈ 🚫 ᴀᴄᴄᴇss ᴅᴇɴɪᴇᴅ ⌋\n\n"
     "━━━━━━━━━━━━━━\n\n"
-    "🚫 Operational access denied.\n\n"
-    "Add the bot to a channel and complete verification to continue."
+    "🚫 Join all required channels and tap <b>Verify</b> to continue."
 )
 
-GLOBAL_STATS_HEADER = "⌈ ⚙️ ᴀʀᴍᴀᴅᴀ ɪɴᴛᴇʀғᴀᴄᴇ ⌋\n\n"
-PERSONAL_STATS_HEADER = "⌈ 👑 ᴄᴏɴᴛʀᴏʟ ᴘᴀɴᴇʟ ⌋\n\n"
+GLOBAL_STATS_HEADER = "⌈ 📊 sᴛᴀᴛs ⌋\n\n"
+PERSONAL_STATS_HEADER = "⌈ ⚙️ ᴇᴍᴘᴇʀᴏʀ sᴛᴀᴛs ⌋\n\n"
 START_TEXT = (
-    "⌈ ⚡ ᴀʀᴍᴀᴅᴀ ɪɴᴛᴇʀғᴀᴄᴇ ⌋\n\n"
+    "⌈ ⚡ ғʀᴇᴇ ɪɴsᴛᴀ ʟɪᴋᴇs & ᴠɪᴇᴡs ⌋\n\n"
     "━━━━━━━━━━━━━━\n\n"
-    "Welcome to the Armada Operations System.\n\n"
-    "This bot automatically processes and manages join requests for your channels and groups.\n\n"
-    "⚡ Features high-speed approval queue draining, advanced force subscription verification, and unified operational dashboards."
+    "Welcome to <b>Insta-Likez</b>.\n\n"
+    "Earn free Instagram Likes &amp; Views through daily dice bonuses, referrals, and giveaway keys — then withdraw straight from your balance."
 )
 
 BOT_ADMIN_REQUIRED_TEXT = (
-    "⚠️ Bot admin privileges missing. Invite Users / Add Users and Promote Members are required."
+    "⚠️ Bot admin privileges are missing in the target channel."
 )
 HELP_MAIN_TEXT = (
     "⌈ 📘 ʜᴇʟᴘ ᴘᴀɴᴇʟ ⌋\n\n"
     "━━━━━━━━━━━━━━\n\n"
-    "Choose an operational section."
+    "Choose a section below."
 )
 HELP_BASIC_TEXT = (
-    "⌈ 📘 ʙᴀsɪᴄ ᴏᴘᴇʀᴀᴛɪᴏɴs ⌋\n\n"
+    "⌈ 📘 ʙᴀsɪᴄ ᴄᴏᴍᴍᴀɴᴅs ⌋\n\n"
     "━━━━━━━━━━━━━━\n\n"
-    "**Core runtime behavior:**\n\n"
-    "__→ Join requests are processed automatically once the bot has access.__\n"
-    "**→ Use the dashboard to inspect active, paused, and recovering channels.**\n\n"
-    "**→ Use /notifications, /pause, /resume, /accept, or /acceptall to control the runtime.**"
+    "<b>How it works:</b>\n\n"
+    "🎲 <b>Daily Bonus</b> — Roll once every 24h for free Likes &amp; Views plus 3/7/14/30-day streak rewards.\n"
+    "👥 <b>Referrals</b> — Share your link to earn per verified invite, unlock Tier 2, and hit milestone bonuses.\n"
+    "🎁 <b>Redeem</b> — Use <code>/redeem</code> to claim giveaway keys.\n"
+    "💸 <b>Withdraw</b> — Convert your balance into real Instagram Likes or Views orders.\n"
+    "📦 <b>Orders</b> — Use <code>/orders</code> to track every order's live status."
 )
 HELP_ADVANCED_TEXT = (
-    "⌈ ⚙️ ᴀᴅᴠᴀɴᴄᴇᴅ ᴏᴘᴇʀᴀᴛɪᴏɴs ⌋\n\n"
+    "⌈ ⚙️ ᴀᴅᴠᴀɴᴄᴇᴅ ᴄᴏᴍᴍᴀɴᴅs ⌋\n\n"
     "━━━━━━━━━━━━━━\n\n"
-    "Use these commands to manage runtime access, moderation, and broadcast sessions.\n\n"
-    "⌈ 📌 ᴄᴏʀᴇ ᴄᴏᴍᴍᴀɴᴅs ⌋\n\n"
-    "`/stats`\n"
-    "→ Open the operational stats panels.\n\n"
-    "`/dashboard`\n"
-    "→ Open channel state, recovery, and management panels.\n\n"
-    "`/acceptall <channel>`\n"
-    "→ Drain the full pending queue for a channel.\n\n"
-    "`/accept <channel> <limit>`\n"
-    "→ Process a limited batch of pending requests.\n\n"
-    "`/pause <channel>`\n"
-    "→ Suspend auto-accept for a channel.\n\n"
-    "`/resume <channel>`\n"
-    "→ Restore auto-accept for a channel.\n\n"
+    "<b>User Commands:</b>\n"
+    "<code>/start</code> — Open the bot &amp; verify channel membership\n"
+    "<code>/orders</code> — Browse your paginated order history\n"
+    "<code>/redeem</code> — Redeem an <code>ARMADA-XXXX-XXXX</code> giveaway key\n"
+    "<code>/stats</code> — View community stats (or bot + panel stats for Emperors)\n"
+    "<code>/help</code> — Open this help panel\n\n"
     "━━━━━━━━━━━━━━\n\n"
-    "⌈ 👑 ᴇᴍᴘᴇʀᴏʀ ᴄᴏɴᴛʀᴏʟs ⌋\n\n"
-    "`/broadcast`\n"
-    "→ Open the broadcast runtime.\n\n"
-    "`/stop`\n"
-    "→ Stop the active broadcast session."
+    "<b>Emperor Controls:</b>\n"
+    "<code>/dashboard</code> — Open the Emperor management panel\n"
+    "<code>/broadcast</code> — Launch Broadcast System v2 (segmented, pause/resume)\n"
+    "<code>/gift</code> — Send targeted gifts or mint giveaway keys"
 )
 HELP_OTHERS_TEXT = (
-    "⌈ 📦 ᴏᴘᴇʀᴀᴛɪᴏɴᴀʟ ʀᴇғᴇʀᴇɴᴄᴇs ⌋\n\n"
+    "⌈ 📦 ᴍᴏʀᴇ ⌋\n\n"
     "━━━━━━━━━━━━━━\n\n"
-    "Choose an option."
+    "<b>Open Source:</b> Released under GNU GPL v3.0.\n"
+    "<b>Repo:</b> https://github.com/DISAPPOINTED-GUY/Insta-Likez\n"
+    "<b>Author:</b> <a href='https://t.me/Rishi_Legit'>Rishisuperyo</a>"
 )
 HELP_CONTRIBUTORS_TEXT = (
-    "**[👑](https://github.com/DISAPPOINTED-GUY/CYBERLEGENDS-TELEGRAPH-CONVERTOR-BOT/raw/main/doc_2024-09-14_17-37-42.mp4) [Rishisuperyo](https://t.me/Rishi_Legit) - emperor and main developer of the bot."
+    "👑 <a href='https://t.me/Rishi_Legit'>Rishisuperyo</a> — creator and maintainer of Insta-Likez."
 )
-HELP_SOURCE_TEXT = "**[☹️](https://github.com/DISAPPOINTED-GUY/CYBERLEGENDS-TELEGRAPH-CONVERTOR-BOT/raw/main/skibidi_toilet_69_full_episode_reverse_lAM_FCET5QQ_299_36_43.mp4) Source code remains private. Join the network for release updates.**"
+HELP_SOURCE_TEXT = (
+    "⚡ <b>Insta-Likez</b> is open-source under GNU GPL v3.0:\n"
+    "https://github.com/DISAPPOINTED-GUY/Insta-Likez"
+)
 
-MILESTONES = [500, 1000, 2000, 5000, 10000, 20000, 50000]
+MILESTONES = [5, 10, 25, 50]

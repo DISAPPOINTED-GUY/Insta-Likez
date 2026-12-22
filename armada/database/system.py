@@ -46,13 +46,26 @@ async def increment_historical_users() -> None:
 	)
 
 
-async def record_broadcast_outcome(success: bool) -> None:
-	field = "successful_broadcasts" if success else "failed_broadcasts"
+async def record_broadcast_outcomes(successful: int = 0, failed: int = 0) -> None:
+	successful = int(successful)
+	failed = int(failed)
+	attempted = successful + failed
+	if attempted <= 0:
+		return
+	inc: dict[str, int] = {"attempted_broadcasts": attempted}
+	if successful > 0:
+		inc["successful_broadcasts"] = successful
+	if failed > 0:
+		inc["failed_broadcasts"] = failed
 	await system_collection.update_one(
 		{"_id": SYSTEM_DOC_ID},
-		{"$inc": {field: 1, "attempted_broadcasts": 1}},
+		{"$inc": inc},
 		upsert=True,
 	)
+
+
+async def record_broadcast_outcome(success: bool) -> None:
+	await record_broadcast_outcomes(successful=1 if success else 0, failed=0 if success else 1)
 
 
 async def set_last_broadcast_status(status: str) -> None:

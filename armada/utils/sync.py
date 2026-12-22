@@ -64,22 +64,28 @@ async def check_panel_balance(bot):
         return
 
     if isinstance(balance_res, dict) and "error" not in balance_res and "http_error" not in balance_res:
-        currency = balance_res.get("currency", "$")
+        from armada.__init__ import USD_TO_INR_RATE
+        currency = str(balance_res.get("currency", "$") or "$").strip()
         balance_val = balance_res.get("balance", "0.00")
+        display_currency = "₹"
         try:
             val_float = float(balance_val)
-            if currency == "USD" or currency == "$":
-                balance_inr = val_float * 83.0
-            else:
+            if currency.upper() == "USD" or currency == "$":
+                balance_inr = val_float * USD_TO_INR_RATE
+            elif currency.upper() == "INR" or currency == "₹":
                 balance_inr = val_float
+            else:
+                # Non-USD/INR currency: display raw balance/currency and avoid false INR conversion
+                balance_inr = val_float
+                display_currency = f"{currency} "
         except (ValueError, TypeError):
             balance_inr = 0.0
 
-        if balance_inr < 5.0:
+        if display_currency == "₹" and balance_inr < 5.0 or (display_currency != "₹" and balance_inr < 0.1):
             text = (
                 "⚠️ <b>Low Panel Balance Alert</b>\n\n"
                 "━━━━━━━━━━━━━━\n\n"
-                f"💰 Panel Balance : <b>₹{balance_inr:.2f}</b>\n\n"
+                f"💰 Panel Balance : <b>{display_currency}{balance_inr:.2f}</b>\n\n"
                 "⚠️ <i>Please refill the SMM panel balance immediately!</i>"
             )
             for emp_id in EMPERORS:
@@ -237,8 +243,11 @@ async def update_order_status(bot, order_id: str, details: dict, now: datetime):
                             return f"⚪ {s}" if s else "⚪ Unknown"
 
                     status_display = _get_status_display("Completed")
-                    full_name = f"{user.first_name} {user.last_name}".strip() if getattr(user, "last_name", None) else user.first_name
-                    username_line = f"@{user.username}" if getattr(user, "username", None) else f"<a href='tg://user?id={user.id}'>{escape(full_name)}</a>"
+                    first_name = str(getattr(user, "first_name", "") or "").strip()
+                    last_name = str(getattr(user, "last_name", "") or "").strip()
+                    full_name = " ".join(part for part in (first_name, last_name) if part) or f"User {user.id}"
+                    username = getattr(user, "username", None)
+                    username_line = f"@{escape(username)}" if username else f"<a href='tg://user?id={user.id}'>{escape(full_name)}</a>"
                     
                     withdraw_type = order.get("type")
                     type_label = "Likes" if withdraw_type == "likes" else "Views"
@@ -253,14 +262,14 @@ async def update_order_status(bot, order_id: str, details: dict, now: datetime):
                         "━━━━━━━━━━━━━━\n\n"
                         "📦 <b>Order Details</b>\n\n"
                         f"{type_line}\n\n"
-                        f"🆔 Order ID : <code>{order_id}</code>\n\n"
+                        f"🆔 Order ID : <code>{escape(str(order_id))}</code>\n\n"
                         f"📊 Status : <b>{status_display}</b>\n\n"
                         "━━━━━━━━━━━━━━\n\n"
                         "🔗 <b>Target Link</b>\n\n"
-                        f"<code>{order.get('link')}</code>\n\n"
+                        f"<code>{escape(str(order.get('link') or ''))}</code>\n\n"
                         "━━━━━━━━━━━━━━\n\n"
                         "🕒 <b>Created</b>\n\n"
-                        f"{time_str}"
+                        f"{escape(str(time_str or ''))}"
                     )
                     try:
                         await bot.send_message(user_id, user_text, parse_mode=ParseMode.HTML)

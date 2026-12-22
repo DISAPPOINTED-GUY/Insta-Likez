@@ -157,3 +157,20 @@ async def finish_broadcast(sent: int, failed: int, blocked: int = 0) -> None:
 		},
 		upsert=False,
 	)
+
+
+async def reset_stale_broadcast_state() -> None:
+	await _ensure_doc()
+	broadcast_state_collection = _get_collection()
+	await broadcast_state_collection.update_one(
+		{"_id": BROADCAST_DOC_ID, "running": True},
+		{
+			"$set": {
+				"running": False,
+				"stop": False,
+				"paused": False,
+				"updated_at": datetime.now(timezone.utc),
+			}
+		},
+		upsert=False,
+	)

@@ -62,7 +62,7 @@ async def get_global_stats() -> dict:
 	list_withdraw = await cursor_withdraw.to_list(1)
 	total_withdrawals = list_withdraw[0]["total"] if list_withdraw else 0
 
-	conversion_rate = round((total_referrals / active_users * 100.0), 2) if active_users > 0 else 0.0
+	conversion_rate = round((active_users / total_users_count * 100.0), 2) if total_users_count > 0 else 0.0
 
 	return {
 		"total_users_count": int(total_users_count),

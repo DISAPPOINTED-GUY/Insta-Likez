@@ -31,15 +31,12 @@ logger = logging.getLogger(__name__)
 
 def _load_project_env_files() -> None:
     project_root = Path(__file__).resolve().parent.parent
-    env_files = sorted(
-        path for path in project_root.rglob("*.env")
-        if path.is_file()
-    )
-    for env_file in env_files:
-        load_dotenv(dotenv_path=env_file, override=True)
+    env_file = project_root / ".env"
+    if env_file.is_file():
+        load_dotenv(dotenv_path=env_file, override=False)
 
 
-# Load every project .env file and allow it to override existing environment variables.
+# Load the project root .env file without clobbering externally injected environment variables.
 _load_project_env_files()
 
 try:
@@ -64,6 +61,12 @@ try:
 
     MAX_GIVEAWAY_HEARTS = int(os.getenv("MAX_GIVEAWAY_HEARTS", 100000))
     MAX_GIVEAWAY_EYES = int(os.getenv("MAX_GIVEAWAY_EYES", 1000000))
+    try:
+        USD_TO_INR_RATE = float(os.getenv("USD_TO_INR_RATE", "83.0"))
+        if USD_TO_INR_RATE <= 0:
+            USD_TO_INR_RATE = 83.0
+    except (TypeError, ValueError):
+        USD_TO_INR_RATE = 83.0
 
     WITHDRAWALS_ENABLED = True
     if not LIKES_SERVICE_ID or not VIEWS_SERVICE_ID:
@@ -106,11 +109,24 @@ try:
         await _original_start()
         try:
             await async_user_state_collection.create_index("updated_at", expireAfterSeconds=1800)
+            await async_user_state_collection.create_index("user_id", unique=True)
+            await users_collection.create_index("user_id", unique=True)
+            await users_collection.create_index("username")
+            await active_users_collection.create_index("user_id", unique=True)
+            await orders_collection.create_index([("user_id", 1), ("created_at", -1)])
+            await orders_collection.create_index("order_id", unique=True, sparse=True)
+            await orders_collection.create_index("status")
             await giveaway_keys_collection.create_index("key", unique=True)
             await gift_logs_collection.create_index("timestamp")
             logger.info("Database indexes initialized successfully.")
         except Exception as e:
             logger.error(f"Failed to initialize database indexes: {e}", exc_info=True)
+
+        try:
+            from armada.database.broadcast_state import reset_stale_broadcast_state
+            await reset_stale_broadcast_state()
+        except Exception as e:
+            logger.error(f"Failed to reset stale broadcast state: {e}", exc_info=True)
 
         from armada.utils.sync import start_background_sync
         await start_background_sync(bot)

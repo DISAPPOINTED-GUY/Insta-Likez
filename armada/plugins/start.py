@@ -159,3 +159,29 @@ async def close_callback(client, query):
 		await query.answer()
 	except Exception:
 		pass
+
+
+@bot.on_callback_query(filters.regex(r"^cooldown:refresh$"))
+async def cooldown_refresh_callback(client, query):
+	user = getattr(query, "from_user", None)
+	if not user:
+		await query.answer()
+		return
+	from armada.utils.command_cooldown import (
+		clear_cooldown_notice,
+		format_cooldown_lifted_message,
+		get_current_cooldown_remaining,
+		refresh_cooldown_notice,
+	)
+	uid = int(user.id)
+	remaining = await get_current_cooldown_remaining(uid)
+	if remaining <= 0:
+		await clear_cooldown_notice(uid)
+		try:
+			await query.message.edit_text(format_cooldown_lifted_message())
+		except Exception:
+			pass
+		await query.answer("Cooldown lifted!")
+	else:
+		await refresh_cooldown_notice(client, query.message, uid)
+		await query.answer("Cooldown updated.")

@@ -247,10 +247,16 @@ async def check_and_award_referral_milestones(client, referrer_id: int, total_re
 		if total_referrals >= milestone and milestone not in claimed_ints:
 			hearts_reward = rewards["hearts"]
 			eyes_reward = rewards["eyes"]
-			
+			milestone_str = str(milestone)
+
 			from armada.database.users import users_collection
-			await users_collection.update_one(
-				{"$or": [{"user_id": referrer_id}, {"_id": referrer_id}]},
+			update_res = await users_collection.update_one(
+				{
+					"$and": [
+						{"$or": [{"user_id": referrer_id}, {"_id": referrer_id}]},
+						{"claimed_referral_milestones": {"$nin": [milestone_str, milestone]}},
+					]
+				},
 				{
 					"$inc": {
 						"hearts": hearts_reward,
@@ -258,12 +264,14 @@ async def check_and_award_referral_milestones(client, referrer_id: int, total_re
 						"balance": hearts_reward,
 						"likes": hearts_reward
 					},
-					"$push": {
-						"claimed_referral_milestones": str(milestone)
+					"$addToSet": {
+						"claimed_referral_milestones": milestone_str
 					}
 				}
 			)
-			
+			if not getattr(update_res, "modified_count", 0):
+				continue
+
 			from armada.database.system import increment_distributed_stats
 			await increment_distributed_stats(hearts_reward, eyes_reward)
 			

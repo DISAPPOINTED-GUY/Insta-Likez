@@ -25,7 +25,7 @@ BONUS_REWARD_TABLE: dict[int, tuple[int, int]] = {
 	5: (10, 150),
 	JACKPOT_ROLL: (15, 250),
 }
-_BONUS_LOCKS: dict[int, asyncio.Lock] = {}
+_BONUS_LOCKS: dict[int, tuple[asyncio.Lock, int]] = {}
 _BONUS_LOCKS_GUARD = asyncio.Lock()
 
 STREAK_REWARDS = {
@@ -113,21 +113,22 @@ def build_bonus_result_message(roll: int, hearts_reward: int, eyes_reward: int, 
 	)
 
 
-async def _get_bonus_lock(user_id: int) -> asyncio.Lock:
-	user_id = int(user_id)
-	async with _BONUS_LOCKS_GUARD:
-		lock = _BONUS_LOCKS.get(user_id)
-		if lock is None:
-			lock = asyncio.Lock()
-			_BONUS_LOCKS[user_id] = lock
-		return lock
-
-
 @asynccontextmanager
 async def bonus_claim_guard(user_id: int):
-	lock = await _get_bonus_lock(int(user_id))
-	async with lock:
-		yield
+	uid = int(user_id)
+	async with _BONUS_LOCKS_GUARD:
+		lock, count = _BONUS_LOCKS.get(uid, (asyncio.Lock(), 0))
+		_BONUS_LOCKS[uid] = (lock, count + 1)
+	try:
+		async with lock:
+			yield
+	finally:
+		async with _BONUS_LOCKS_GUARD:
+			cur_lock, cur_count = _BONUS_LOCKS.get(uid, (lock, 1))
+			if cur_count <= 1:
+				_BONUS_LOCKS.pop(uid, None)
+			else:
+				_BONUS_LOCKS[uid] = (cur_lock, cur_count - 1)
 
 
 async def claim_daily_bonus(user_id: int, roll: int, client=None) -> dict | None:
@@ -141,6 +142,8 @@ async def claim_daily_bonus(user_id: int, roll: int, client=None) -> dict | None
 		return None
 
 	now_ts = int(datetime.now(timezone.utc).timestamp())
+	cutoff_ts = now_ts - BONUS_COOLDOWN_SECONDS
+	cutoff_dt = datetime.fromtimestamp(cutoff_ts, tz=timezone.utc)
 	last_bonus_claim = user_doc.get("last_bonus_claim")
 
 	# 1. Calculate streak
@@ -170,7 +173,7 @@ async def claim_daily_bonus(user_id: int, roll: int, client=None) -> dict | None
 		streak_hearts = STREAK_REWARDS[new_streak]["hearts"]
 		streak_eyes = STREAK_REWARDS[new_streak]["eyes"]
 
-	# 3. Update database
+	# 3. Atomically enforce cooldown and update database
 	inc_query = {
 		"hearts": hearts + streak_hearts,
 		"eyes": eyes + streak_eyes,
@@ -178,15 +181,29 @@ async def claim_daily_bonus(user_id: int, roll: int, client=None) -> dict | None
 		"likes": hearts + streak_hearts,
 		"total_bonus_claims": 1,
 	}
-	
+
 	set_query = {
 		"last_bonus_claim": now_ts,
 		"daily_streak": new_streak,
 		"highest_streak": new_highest,
 	}
 
+	cooldown_filter = {
+		"$or": [
+			{"last_bonus_claim": None},
+			{"last_bonus_claim": {"$exists": False}},
+			{"last_bonus_claim": {"$lte": cutoff_ts}},
+			{"last_bonus_claim": {"$lte": cutoff_dt}},
+		]
+	}
+
 	claimed_user = await USERS_COLLECTION.find_one_and_update(
-		{"$or": [{"user_id": int(user_id)}, {"_id": int(user_id)}]},
+		{
+			"$and": [
+				{"$or": [{"user_id": int(user_id)}, {"_id": int(user_id)}]},
+				cooldown_filter,
+			]
+		},
 		{
 			"$inc": inc_query,
 			"$set": set_query

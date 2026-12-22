@@ -172,13 +172,12 @@ async def _run_broadcast_task(client, user_id: int, chat_id: int, message_id: in
 		last_panel_update = time.time() - 10
 
 		async def progress_callback(sent: int, failed: int, blocked: int = 0):
-			await update_broadcast_progress(sent, failed, blocked)
-			
-			# Throttled panel update (max once every 5 seconds)
+			# Throttled DB progress & panel update (max once every 5 seconds)
 			nonlocal last_panel_update
 			now = time.time()
 			if now - last_panel_update >= 5:
 				last_panel_update = now
+				await update_broadcast_progress(sent, failed, blocked)
 				try:
 					s = await get_broadcast_state()
 					paused = bool(s.get("paused", False))
@@ -262,6 +261,11 @@ async def _run_broadcast_task(client, user_id: int, chat_id: int, message_id: in
 		print(f"CRITICAL ERROR IN BROADCAST TASK: {e}", flush=True)
 		import traceback
 		traceback.print_exc()
+		if LOCAL_BROADCAST_RUNNING:
+			try:
+				await finish_broadcast(0, 0, 0)
+			except Exception:
+				pass
 		LOCAL_BROADCAST_RUNNING = False
 
 
@@ -460,10 +464,14 @@ async def back_to_main_menu(client, callback_query):
 
 # ── Interactive Text/Message Input Handlers ──────────────────────────────────
 
-@bot.on_message(filters.private & ~filters.command(["start", "broadcast", "stop"]))
+@bot.on_message(
+	filters.private
+	& ~filters.command(["start", "dashboard", "help", "stats", "orders", "redeem", "gift", "gifts", "broadcast", "stop"])
+)
 async def broadcast_v2_text_message_handler(client, message):
 	user = getattr(message, "from_user", None)
 	if not user:
+		message.continue_propagation()
 		return
 
 	user_id = int(user.id)

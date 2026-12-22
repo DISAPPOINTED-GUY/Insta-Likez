@@ -1,4 +1,4 @@
-import random
+import secrets
 import string
 import logging
 from datetime import datetime, timedelta, timezone
@@ -21,11 +21,11 @@ from armada.utils.auth import is_emperor
 from armada.utils.access_gate import enforce_access
 from armada.utils.message_safe import safe_reply_photo
 
-# Generate secure random key (ARMADA-XXXX-XXXX)
+# Generate cryptographically secure random key (ARMADA-XXXX-XXXX)
 def generate_giveaway_key() -> str:
     chars = string.ascii_uppercase + string.digits
-    p1 = "".join(random.choices(chars, k=4))
-    p2 = "".join(random.choices(chars, k=4))
+    p1 = "".join(secrets.choice(chars) for _ in range(4))
+    p2 = "".join(secrets.choice(chars) for _ in range(4))
     return f"ARMADA-{p1}-{p2}"
 
 # Loop to verify key uniqueness in database
@@ -52,7 +52,6 @@ async def emperor_gifts_menu(client, callback_query):
 
     from armada.utils.ui_transition import pulse_ui
     await pulse_ui(client, callback_query.message.chat.id, 0.4)
-    await callback_query.answer()
 
     text = (
         "⌈ 🎁 ɢɪғᴛs ⌋\n\n"
@@ -95,16 +94,13 @@ async def gift_command_handler(client, message):
 
     markup = InlineKeyboardMarkup([
         [
-            InlineKeyboardButton("⌈ 🎯 ᴛᴀʀɢᴇᴛᴇ─ ⌋", callback_data="gift:targeted:start"),
+            InlineKeyboardButton("⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋", callback_data="gift:targeted:start"),
             InlineKeyboardButton("⌈ 🎉 ɢɪᴠᴇᴀᴡᴀʏ ⌋", callback_data="gift:giveaway:start")
         ],
         [
             InlineKeyboardButton("⌈ ❌ ᴄʟᴏsᴇ ⌋", callback_data="close")
         ]
     ])
-
-    # Fix button text to match exact style: ⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋
-    markup.inline_keyboard[0][0].text = "⌈ 🎯 ᴛᴀʀɢᴇᴛᴇᴅ ⌋"
 
     import os
     photo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resources", "images", "redeem_key.png")
